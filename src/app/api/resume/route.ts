@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     const roleValue = type === "experience" ? (role ?? null) : null;
 
     const translated = await translateFieldsViToEn({
-      typeEn: type,
+      timeEn: time,
       titleEn: title,
       descEn: descText,
       institutionEn: institutionValue,
@@ -52,8 +52,8 @@ export async function POST(request: Request) {
     const newResume = await db.resume.create({
       data: {
         type,
-        typeEn: translated.typeEn,
         time,
+        timeEn: translated.timeEn,
         title,
         titleEn: translated.titleEn,
         desc: descText,

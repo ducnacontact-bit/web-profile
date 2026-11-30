@@ -11,8 +11,10 @@ const poppins = Poppins({
 export const metadata: Metadata = {
   title: "Nguyễn Đức | Portfolio",
   description: "Personal portfolio and useful tools.",
+  icons: {
+    icon: "/icon.png",
+  },
 };
-
 export default function RootLayout({
   children,
 }: Readonly<{
