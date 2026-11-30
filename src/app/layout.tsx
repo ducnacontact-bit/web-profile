@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: "Personal portfolio and useful tools.",
   icons: {
     icon: "/icon.png",
-    apple: "/icon.png",
+    apple: "/apple-icon.png",
   },
 };
 export default function RootLayout({
