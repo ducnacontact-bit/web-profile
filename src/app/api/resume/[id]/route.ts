@@ -78,10 +78,10 @@ export async function PUT(
       type === "education" ? (institution ?? null) : null;
     const roleValue = type === "experience" ? (role ?? null) : null;
 
-    const timeEn =
-      time !== existingResume.time || !existingResume.timeEn
-        ? await translateViToEn(time)
-        : existingResume.timeEn;
+    const typeEn =
+      type !== existingResume.type || !existingResume.typeEn
+        ? await translateViToEn(type)
+        : existingResume.typeEn;
 
     const titleEn =
       title !== existingResume.title || !existingResume.titleEn
@@ -110,8 +110,8 @@ export async function PUT(
       where: { id },
       data: {
         type,
+        typeEn,
         time,
-        timeEn,
         title,
         titleEn,
         desc: descText,
