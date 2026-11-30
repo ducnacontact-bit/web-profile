@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Monitor,
@@ -14,14 +14,16 @@ import {
   X,
 } from "lucide-react";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
-import { translateText, translateList } from "@/lib/translator";
 
 interface ServiceItem {
   id: number;
   title: string;
+  titleEn?: string | null;
   iconName: string;
   shortDesc: string;
+  shortDescEn?: string | null;
   fullDetail: string;
+  fullDetailEn?: string | null;
 }
 
 const uiText = {
@@ -40,6 +42,17 @@ const uiText = {
     fetchError: "Failed to load services:",
   },
 };
+
+function getLocalizedText(
+  viText: string | null | undefined,
+  enText: string | null | undefined,
+  lang: Lang,
+): string {
+  if (lang === "EN" && enText?.trim()) {
+    return enText;
+  }
+  return viText ?? "";
+}
 
 const getServiceIcon = (iconName: string) => {
   const iconMap: { [key: string]: React.ReactNode } = {
@@ -81,17 +94,9 @@ export default function Services() {
   const t = uiText[lang];
 
   const [services, setServices] = useState<ServiceItem[]>([]);
-  const [translatedState, setTranslatedState] = useState<{
-    lang: Lang | null;
-    items: ServiceItem[];
-  }>({
-    lang: null,
-    items: [],
-  });
   const [selectedServiceId, setSelectedServiceId] = useState<number | null>(
     null,
   );
-  const [modalService, setModalService] = useState<ServiceItem | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const sliderRef = useRef<HTMLDivElement>(null);
 
@@ -110,93 +115,14 @@ export default function Services() {
       .catch((err) => console.error(t.fetchError, err));
   }, [t.fetchError]);
 
-  useEffect(() => {
-    let active = true;
-
-    async function syncServicesLanguage() {
-      if (services.length === 0) {
-        if (active) setTranslatedState({ lang, items: [] });
-        return;
-      }
-
-      const nextServices = await translateList(
-        services,
-        lang,
-        async (service, translate) => ({
-          ...service,
-          title: await translate(service.title),
-          shortDesc: await translate(service.shortDesc),
-          fullDetail: await translate(service.fullDetail),
-        }),
-        2,
-      );
-
-      if (active) {
-        setTranslatedState({ lang, items: nextServices });
-      }
-    }
-
-    syncServicesLanguage();
-
-    return () => {
-      active = false;
-    };
-  }, [services, lang]);
-
-  const displayServices =
-    translatedState.lang === lang && translatedState.items.length > 0
-      ? translatedState.items
-      : services;
-
-  useEffect(() => {
-    let active = true;
-
-    if (selectedServiceId === null) {
-      setModalService(null);
-      return;
-    }
-
-    const fromTranslated =
-      translatedState.lang === lang
-        ? translatedState.items.find((s) => s.id === selectedServiceId) || null
-        : null;
-
-    if (fromTranslated) {
-      setModalService(fromTranslated);
-      return;
-    }
-
-    const rawService = services.find((s) => s.id === selectedServiceId) || null;
-    if (!rawService) {
-      setModalService(null);
-      return;
-    }
-
-    setModalService(rawService);
-
-    Promise.all([
-      translateText(rawService.title, lang),
-      translateText(rawService.shortDesc, lang),
-      translateText(rawService.fullDetail, lang),
-    ]).then(([title, shortDesc, fullDetail]) => {
-      if (active) {
-        setModalService({
-          ...rawService,
-          title,
-          shortDesc,
-          fullDetail,
-        });
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [selectedServiceId, services, translatedState, lang]);
+  const modalService = useMemo(() => {
+    if (selectedServiceId === null) return null;
+    return services.find((s) => s.id === selectedServiceId) || null;
+  }, [selectedServiceId, services]);
 
   const chunks: ServiceItem[][] = [];
-  for (let i = 0; i < displayServices.length; i += 4) {
-    chunks.push(displayServices.slice(i, i + 4));
+  for (let i = 0; i < services.length; i += 4) {
+    chunks.push(services.slice(i, i + 4));
   }
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -288,37 +214,50 @@ export default function Services() {
                   key={slideIndex}
                   className="w-full flex-shrink-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-neutral-300 dark:divide-white/5 snap-start pointer-events-auto"
                 >
-                  {slideGroup.map((service, index) => (
-                    <motion.div
-                      key={service.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.6, delay: index * 0.1 }}
-                      onClick={() => {
-                        if (!isDragging) {
-                          setSelectedServiceId(service.id);
-                        }
-                      }}
-                      className="flex flex-col items-center text-center p-5 sm:p-8 lg:p-10 cursor-pointer transition-colors duration-300 hover:bg-neutral-300/50 dark:hover:bg-[#1e1e1e] group"
-                    >
-                      <div className="mb-4 sm:mb-6 flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center transition-transform duration-300 group-hover:scale-110 pointer-events-none">
-                        {getServiceIcon(service.iconName)}
-                      </div>
+                  {slideGroup.map((service, index) => {
+                    const serviceTitle = getLocalizedText(
+                      service.title,
+                      service.titleEn,
+                      lang,
+                    );
+                    const serviceShortDesc = getLocalizedText(
+                      service.shortDesc,
+                      service.shortDescEn,
+                      lang,
+                    );
 
-                      <h3 className="mb-2.5 sm:mb-4 text-xs sm:text-sm font-bold tracking-wider sm:tracking-widest text-neutral-900 dark:text-white transition-colors pointer-events-none">
-                        {service.title}
-                      </h3>
+                    return (
+                      <motion.div
+                        key={service.id}
+                        initial={{ opacity: 0, y: 20 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.6, delay: index * 0.1 }}
+                        onClick={() => {
+                          if (!isDragging) {
+                            setSelectedServiceId(service.id);
+                          }
+                        }}
+                        className="flex flex-col items-center text-center p-5 sm:p-8 lg:p-10 cursor-pointer transition-colors duration-300 hover:bg-neutral-300/50 dark:hover:bg-[#1e1e1e] group"
+                      >
+                        <div className="mb-4 sm:mb-6 flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center transition-transform duration-300 group-hover:scale-110 pointer-events-none">
+                          {getServiceIcon(service.iconName)}
+                        </div>
 
-                      <p className="text-xs sm:text-sm leading-relaxed text-neutral-600 dark:text-gray-400 mb-4 sm:mb-6 transition-colors pointer-events-none">
-                        {service.shortDesc}
-                      </p>
+                        <h3 className="mb-2.5 sm:mb-4 text-xs sm:text-sm font-bold tracking-wider sm:tracking-widest text-neutral-900 dark:text-white transition-colors pointer-events-none">
+                          {serviceTitle}
+                        </h3>
 
-                      <span className="mt-auto text-[10px] font-bold uppercase tracking-widest text-neutral-900 dark:text-white underline underline-offset-4 opacity-60 group-hover:opacity-100 transition-opacity pointer-events-none">
-                        {t.viewDetail}
-                      </span>
-                    </motion.div>
-                  ))}
+                        <p className="text-xs sm:text-sm leading-relaxed text-neutral-600 dark:text-gray-400 mb-4 sm:mb-6 transition-colors pointer-events-none">
+                          {serviceShortDesc}
+                        </p>
+
+                        <span className="mt-auto text-[10px] font-bold uppercase tracking-widest text-neutral-900 dark:text-white underline underline-offset-4 opacity-60 group-hover:opacity-100 transition-opacity pointer-events-none">
+                          {t.viewDetail}
+                        </span>
+                      </motion.div>
+                    );
+                  })}
                 </div>
               ))
             )}
@@ -365,12 +304,20 @@ export default function Services() {
                   {getServiceIcon(modalService.iconName)}
                 </div>
                 <h3 className="text-base sm:text-xl font-bold tracking-wide text-neutral-900 dark:text-white">
-                  {modalService.title}
+                  {getLocalizedText(
+                    modalService.title,
+                    modalService.titleEn,
+                    lang,
+                  )}
                 </h3>
               </div>
 
               <p className="text-xs sm:text-sm leading-relaxed text-neutral-600 dark:text-gray-300 mb-6 sm:mb-8 whitespace-pre-line">
-                {modalService.fullDetail}
+                {getLocalizedText(
+                  modalService.fullDetail,
+                  modalService.fullDetailEn,
+                  lang,
+                )}
               </p>
 
               <button

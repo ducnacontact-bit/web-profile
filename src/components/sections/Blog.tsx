@@ -3,12 +3,13 @@
 import React, { useState, useEffect } from "react";
 import { Share2, Globe, MessageCircle, ExternalLink } from "lucide-react";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
-import { translateList } from "@/lib/translator";
 
 interface BlogPostItem {
   id: number;
   title: string;
+  titleEn?: string | null;
   excerpt: string;
+  excerptEn?: string | null;
   image: string;
 }
 
@@ -35,18 +36,22 @@ const uiText = {
   },
 };
 
+function getLocalizedText(
+  viText: string | undefined | null,
+  enText: string | undefined | null,
+  lang: Lang,
+): string {
+  if (lang === "EN" && enText?.trim()) {
+    return enText;
+  }
+  return viText ?? "";
+}
+
 export default function Blog() {
   const { lang } = useLanguage();
   const t = uiText[lang];
 
   const [posts, setPosts] = useState<BlogPostItem[]>([]);
-  const [translatedState, setTranslatedState] = useState<{
-    lang: Lang | null;
-    items: BlogPostItem[];
-  }>({
-    lang: null,
-    items: [],
-  });
 
   useEffect(() => {
     fetch("/api/blog", { cache: "no-store" })
@@ -59,44 +64,7 @@ export default function Blog() {
       .catch((err) => console.error(t.fetchError, err));
   }, [t.fetchError]);
 
-  useEffect(() => {
-    let active = true;
-
-    async function syncPostsLanguage() {
-      if (posts.length === 0) {
-        if (active) setTranslatedState({ lang, items: [] });
-        return;
-      }
-
-      const nextPosts = await translateList(
-        posts,
-        lang,
-        async (post, translate) => ({
-          ...post,
-          title: await translate(post.title),
-          excerpt: await translate(post.excerpt),
-        }),
-        2,
-      );
-
-      if (active) {
-        setTranslatedState({ lang, items: nextPosts });
-      }
-    }
-
-    syncPostsLanguage();
-
-    return () => {
-      active = false;
-    };
-  }, [posts, lang]);
-
-  const displayPosts =
-    translatedState.lang === lang && translatedState.items.length > 0
-      ? translatedState.items
-      : posts;
-
-  if (displayPosts.length === 0) {
+  if (posts.length === 0) {
     return (
       <section
         id="blog"
@@ -124,8 +92,18 @@ export default function Blog() {
     );
   }
 
-  const mainPost = displayPosts[0];
-  const subPosts = displayPosts.slice(1);
+  const mainPost = posts[0];
+  const mainPostTitle = getLocalizedText(
+    mainPost.title,
+    mainPost.titleEn,
+    lang,
+  );
+  const mainPostExcerpt = getLocalizedText(
+    mainPost.excerpt,
+    mainPost.excerptEn,
+    lang,
+  );
+  const subPosts = posts.slice(1);
 
   return (
     <section
@@ -155,16 +133,16 @@ export default function Blog() {
               <div className="w-full h-48 sm:h-64 overflow-hidden relative">
                 <img
                   src={mainPost.image}
-                  alt={mainPost.title}
+                  alt={mainPostTitle}
                   className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                 />
               </div>
               <div className="p-4 sm:p-6">
                 <h3 className="text-base sm:text-lg font-bold text-neutral-900 dark:text-white mb-2 sm:mb-3 leading-snug">
-                  {mainPost.title}
+                  {mainPostTitle}
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 dark:text-gray-400 leading-relaxed">
-                  {mainPost.excerpt}
+                  {mainPostExcerpt}
                 </p>
               </div>
             </div>
@@ -204,55 +182,68 @@ export default function Blog() {
                 {t.noSubPosts}
               </div>
             ) : (
-              subPosts.map((post) => (
-                <div
-                  key={post.id}
-                  className="bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col sm:flex-row group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 overflow-hidden cursor-pointer flex-1 shadow-sm rounded-xl"
-                >
-                  <div className="sm:w-2/5 h-44 sm:h-auto overflow-hidden relative flex-shrink-0">
-                    <img
-                      src={post.image}
-                      alt={post.title}
-                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                    />
-                  </div>
-                  <div className="p-4 sm:p-6 flex flex-col justify-between flex-grow min-w-0">
-                    <div>
-                      <h3 className="text-sm sm:text-base font-bold text-neutral-900 dark:text-white mb-1.5 sm:mb-2 leading-snug">
-                        {post.title}
-                      </h3>
-                      <p className="text-xs text-neutral-600 dark:text-gray-400 leading-relaxed mb-3 sm:mb-4 line-clamp-2">
-                        {post.excerpt}
-                      </p>
+              subPosts.map((post) => {
+                const postTitle = getLocalizedText(
+                  post.title,
+                  post.titleEn,
+                  lang,
+                );
+                const postExcerpt = getLocalizedText(
+                  post.excerpt,
+                  post.excerptEn,
+                  lang,
+                );
+
+                return (
+                  <div
+                    key={post.id}
+                    className="bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col sm:flex-row group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 overflow-hidden cursor-pointer flex-1 shadow-sm rounded-xl"
+                  >
+                    <div className="sm:w-2/5 h-44 sm:h-auto overflow-hidden relative flex-shrink-0">
+                      <img
+                        src={post.image}
+                        alt={postTitle}
+                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                      />
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-neutral-300 dark:border-white/5">
-                      <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-neutral-900 dark:text-white hover:text-neutral-600 dark:hover:text-gray-300 transition-colors flex items-center gap-1.5 cursor-pointer">
-                        {t.readMore} <ExternalLink className="w-3 h-3" />
-                      </span>
-                      <div className="flex items-center gap-2.5 text-neutral-500 dark:text-gray-400">
-                        <span
-                          className="hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
-                          title={t.share}
-                        >
-                          <Share2 className="w-3 h-3" />
+                    <div className="p-4 sm:p-6 flex flex-col justify-between flex-grow min-w-0">
+                      <div>
+                        <h3 className="text-sm sm:text-base font-bold text-neutral-900 dark:text-white mb-1.5 sm:mb-2 leading-snug">
+                          {postTitle}
+                        </h3>
+                        <p className="text-xs text-neutral-600 dark:text-gray-400 leading-relaxed mb-3 sm:mb-4 line-clamp-2">
+                          {postExcerpt}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-neutral-300 dark:border-white/5">
+                        <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-neutral-900 dark:text-white hover:text-neutral-600 dark:hover:text-gray-300 transition-colors flex items-center gap-1.5 cursor-pointer">
+                          {t.readMore} <ExternalLink className="w-3 h-3" />
                         </span>
-                        <span
-                          className="hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
-                          title={t.website}
-                        >
-                          <Globe className="w-3 h-3" />
-                        </span>
-                        <span
-                          className="hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
-                          title={t.comment}
-                        >
-                          <MessageCircle className="w-3 h-3" />
-                        </span>
+                        <div className="flex items-center gap-2.5 text-neutral-500 dark:text-gray-400">
+                          <span
+                            className="hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+                            title={t.share}
+                          >
+                            <Share2 className="w-3 h-3" />
+                          </span>
+                          <span
+                            className="hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+                            title={t.website}
+                          >
+                            <Globe className="w-3 h-3" />
+                          </span>
+                          <span
+                            className="hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
+                            title={t.comment}
+                          >
+                            <MessageCircle className="w-3 h-3" />
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

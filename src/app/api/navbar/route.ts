@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../lib/db";
 import { requireAdmin } from "../../../lib/admin-auth";
+import { translateViToEn } from "../../../lib/auto-translate";
 
 // GET: Lấy danh sách menu navbar
 export async function GET() {
@@ -25,9 +26,12 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { title, url, parentId } = body;
 
+    const titleEn = await translateViToEn(title);
+
     const newNav = await db.navbarItem.create({
       data: {
         title,
+        titleEn,
         url,
         parentId: parentId ? Number(parentId) : null,
       },

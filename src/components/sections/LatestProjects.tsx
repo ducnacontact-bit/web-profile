@@ -4,15 +4,17 @@ import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ExternalLink } from "lucide-react";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
-import { translateText, translateList } from "@/lib/translator";
 
 interface ProjectItem {
   id: number;
   title: string;
+  titleEn?: string | null;
   category: string;
+  categoryEn?: string | null;
   image: string;
   span: string;
   desc: string;
+  descEn?: string | null;
 }
 
 const CATEGORY_LABELS: Record<Lang, Record<string, string>> = {
@@ -55,19 +57,26 @@ const uiText = {
   },
 };
 
-async function translateProjectField(
-  text: string,
-  targetLang: Lang,
-): Promise<string> {
-  const trimmed = text?.trim();
-  if (!trimmed) return text || "";
-
-  const upper = trimmed.toUpperCase();
-  if (CATEGORY_LABELS[targetLang][upper]) {
-    return CATEGORY_LABELS[targetLang][upper];
+function getLocalizedText(
+  viText: string | null | undefined,
+  enText: string | null | undefined,
+  lang: Lang,
+): string {
+  if (lang === "EN" && enText?.trim()) {
+    return enText;
   }
+  return viText ?? "";
+}
 
-  return translateText(trimmed, targetLang);
+function getLocalizedCategory(project: ProjectItem, lang: Lang): string {
+  const raw =
+    lang === "EN" && project.categoryEn?.trim()
+      ? project.categoryEn.trim()
+      : project.category?.trim() || "";
+
+  if (!raw) return "";
+  const upper = raw.toUpperCase();
+  return CATEGORY_LABELS[lang][upper] || raw;
 }
 
 export default function LatestProjects() {
@@ -75,18 +84,10 @@ export default function LatestProjects() {
   const t = uiText[lang];
 
   const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [translatedState, setTranslatedState] = useState<{
-    lang: Lang | null;
-    items: ProjectItem[];
-  }>({
-    lang: null,
-    items: [],
-  });
   const [activeFilter, setActiveFilter] = useState<string>("ALL WORK");
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(
     null,
   );
-  const [modalProject, setModalProject] = useState<ProjectItem | null>(null);
 
   useEffect(() => {
     fetch("/api/projects", { cache: "no-store" })
@@ -99,101 +100,10 @@ export default function LatestProjects() {
       .catch((err) => console.error(t.fetchError, err));
   }, [t.fetchError]);
 
-  useEffect(() => {
-    let active = true;
-
-    async function syncProjectsLanguage() {
-      if (projects.length === 0) {
-        if (active) setTranslatedState({ lang, items: [] });
-        return;
-      }
-
-      const nextProjects = await translateList(
-        projects,
-        lang,
-        async (project, translate) => {
-          const upperCat = project.category?.trim().toUpperCase() || "";
-          const translatedCategory = CATEGORY_LABELS[lang][upperCat]
-            ? CATEGORY_LABELS[lang][upperCat]
-            : await translate(project.category);
-
-          const [translatedTitle, translatedDesc] = await Promise.all([
-            translate(project.title),
-            translate(project.desc),
-          ]);
-
-          return {
-            ...project,
-            title: translatedTitle,
-            category: translatedCategory,
-            desc: translatedDesc,
-          };
-        },
-        2,
-      );
-
-      if (active) {
-        setTranslatedState({ lang, items: nextProjects });
-      }
-    }
-
-    syncProjectsLanguage();
-
-    return () => {
-      active = false;
-    };
-  }, [projects, lang]);
-
-  const displayProjects =
-    translatedState.lang === lang && translatedState.items.length > 0
-      ? translatedState.items
-      : projects;
-
-  useEffect(() => {
-    let active = true;
-
-    if (selectedProjectId === null) {
-      setModalProject(null);
-      return;
-    }
-
-    const fromTranslated =
-      translatedState.lang === lang
-        ? translatedState.items.find((p) => p.id === selectedProjectId) || null
-        : null;
-
-    if (fromTranslated) {
-      setModalProject(fromTranslated);
-      return;
-    }
-
-    const rawProject = projects.find((p) => p.id === selectedProjectId) || null;
-    if (!rawProject) {
-      setModalProject(null);
-      return;
-    }
-
-    setModalProject(rawProject);
-
-    Promise.all([
-      translateProjectField(rawProject.title, lang),
-      translateProjectField(rawProject.category, lang),
-      translateProjectField(rawProject.desc, lang),
-    ]).then(([title, category, desc]) => {
-      if (active) {
-        setModalProject({
-          ...rawProject,
-          title,
-          category,
-          desc,
-        });
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [selectedProjectId, projects, translatedState, lang]);
+  const modalProject = useMemo(() => {
+    if (selectedProjectId === null) return null;
+    return projects.find((p) => p.id === selectedProjectId) || null;
+  }, [selectedProjectId, projects]);
 
   const dynamicCategoryKeys = useMemo(() => {
     const categoriesFromData = Array.from(
@@ -213,20 +123,21 @@ export default function LatestProjects() {
   }, [dynamicCategoryKeys, activeFilter]);
 
   const getCategoryTabLabel = (catKey: string) => {
+    if (catKey === "ALL WORK") {
+      return CATEGORY_LABELS[lang]["ALL WORK"];
+    }
+    const matched = projects.find((p) => p.category?.trim() === catKey);
+    if (matched) {
+      return getLocalizedCategory(matched, lang);
+    }
     const upper = catKey.trim().toUpperCase();
     return CATEGORY_LABELS[lang][upper] || catKey;
   };
 
-  const filteredProjectIds = new Set(
-    (activeFilter === "ALL WORK"
-      ? projects
-      : projects.filter((p) => p.category?.trim() === activeFilter)
-    ).map((p) => p.id),
-  );
-
-  const filteredProjects = displayProjects.filter((p) =>
-    filteredProjectIds.has(p.id),
-  );
+  const filteredProjects = useMemo(() => {
+    if (activeFilter === "ALL WORK") return projects;
+    return projects.filter((p) => p.category?.trim() === activeFilter);
+  }, [activeFilter, projects]);
 
   return (
     <section
@@ -269,7 +180,7 @@ export default function LatestProjects() {
         </div>
 
         {/* Lưới dự án (Masonry / Grid nghệ thuật) - giữ nguyên project.span từ admin trên máy tính */}
-        {displayProjects.length === 0 ? (
+        {projects.length === 0 ? (
           <div className="text-center py-20 text-neutral-500 text-sm">
             {t.emptyProjects}
           </div>
@@ -278,35 +189,44 @@ export default function LatestProjects() {
             layout
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 auto-rows-[220px] sm:auto-rows-[280px]"
           >
-            {filteredProjects.map((project, index) => (
-              <motion.div
-                layout
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                transition={{ duration: 0.5, delay: index * 0.05 }}
-                key={project.id}
-                onClick={() => setSelectedProjectId(project.id)}
-                className={`relative overflow-hidden bg-neutral-100 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 cursor-pointer group max-sm:!col-span-1 ${
-                  project.span || "col-span-1 row-span-1"
-                }`}
-              >
-                <img
-                  src={project.image}
-                  alt={project.title}
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                />
+            {filteredProjects.map((project, index) => {
+              const projectTitle = getLocalizedText(
+                project.title,
+                project.titleEn,
+                lang,
+              );
+              const projectCategory = getLocalizedCategory(project, lang);
 
-                <div className="absolute inset-0 bg-black/60 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 sm:p-6">
-                  <span className="text-[10px] uppercase tracking-widest text-gray-300 mb-1">
-                    {project.category}
-                  </span>
-                  <h3 className="text-sm sm:text-base font-bold tracking-wider text-white">
-                    {project.title}
-                  </h3>
-                </div>
-              </motion.div>
-            ))}
+              return (
+                <motion.div
+                  layout
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.5, delay: index * 0.05 }}
+                  key={project.id}
+                  onClick={() => setSelectedProjectId(project.id)}
+                  className={`relative overflow-hidden bg-neutral-100 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 cursor-pointer group max-sm:!col-span-1 ${
+                    project.span || "col-span-1 row-span-1"
+                  }`}
+                >
+                  <img
+                    src={project.image}
+                    alt={projectTitle}
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+
+                  <div className="absolute inset-0 bg-black/60 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 sm:p-6">
+                    <span className="text-[10px] uppercase tracking-widest text-gray-300 mb-1">
+                      {projectCategory}
+                    </span>
+                    <h3 className="text-sm sm:text-base font-bold tracking-wider text-white">
+                      {projectTitle}
+                    </h3>
+                  </div>
+                </motion.div>
+              );
+            })}
           </motion.div>
         )}
       </div>
@@ -331,7 +251,11 @@ export default function LatestProjects() {
               <div className="h-56 sm:h-64 md:h-full w-full bg-neutral-200 dark:bg-black">
                 <img
                   src={modalProject.image}
-                  alt={modalProject.title}
+                  alt={getLocalizedText(
+                    modalProject.title,
+                    modalProject.titleEn,
+                    lang,
+                  )}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -339,13 +263,21 @@ export default function LatestProjects() {
               <div className="p-5 sm:p-8 md:p-12 flex flex-col justify-between text-left">
                 <div>
                   <span className="inline-block px-3 py-1 bg-neutral-200 dark:bg-white/10 text-[10px] font-bold tracking-widest text-neutral-700 dark:text-gray-300 mb-4 rounded-md">
-                    {modalProject.category}
+                    {getLocalizedCategory(modalProject, lang)}
                   </span>
                   <h3 className="text-xl sm:text-2xl font-bold tracking-wide text-neutral-900 dark:text-white mb-4">
-                    {modalProject.title}
+                    {getLocalizedText(
+                      modalProject.title,
+                      modalProject.titleEn,
+                      lang,
+                    )}
                   </h3>
                   <p className="text-xs sm:text-sm leading-relaxed text-neutral-600 dark:text-gray-400 mb-6 sm:mb-8">
-                    {modalProject.desc}
+                    {getLocalizedText(
+                      modalProject.desc,
+                      modalProject.descEn,
+                      lang,
+                    )}
                   </p>
                 </div>
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../lib/db";
 import { requireAdmin } from "../../../lib/admin-auth";
+import { translateFieldsViToEn } from "../../../lib/auto-translate";
 
 // GET: Lấy toàn bộ danh sách Resume từ Database
 export async function GET() {
@@ -35,14 +36,32 @@ export async function POST(request: Request) {
       );
     }
 
+    const descText = desc || "";
+    const institutionValue =
+      type === "education" ? (institution ?? null) : null;
+    const roleValue = type === "experience" ? (role ?? null) : null;
+
+    const translated = await translateFieldsViToEn({
+      timeEn: time,
+      titleEn: title,
+      descEn: descText,
+      institutionEn: institutionValue,
+      roleEn: roleValue,
+    });
+
     const newResume = await db.resume.create({
       data: {
         type,
         time,
+        timeEn: translated.timeEn,
         title,
-        desc: desc || "",
-        institution: type === "education" ? institution : null,
-        role: type === "experience" ? role : null,
+        titleEn: translated.titleEn,
+        desc: descText,
+        descEn: translated.descEn,
+        institution: institutionValue,
+        institutionEn: translated.institutionEn,
+        role: roleValue,
+        roleEn: translated.roleEn,
       },
     });
 

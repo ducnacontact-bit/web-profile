@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../lib/db";
 import { requireAdmin } from "../../../../lib/admin-auth";
+import { translateViToEn } from "../../../../lib/auto-translate";
 
 // PUT: Cập nhật bài viết blog theo ID
 export async function PUT(
@@ -18,16 +19,53 @@ export async function PUT(
       return NextResponse.json({ error: "ID không hợp lệ" }, { status: 400 });
     }
 
+    const existingPost = await db.blogPost.findUnique({
+      where: { id },
+    });
+
+    if (!existingPost) {
+      return NextResponse.json(
+        { error: "Không tìm thấy bài viết" },
+        { status: 404 },
+      );
+    }
+
     const body = await request.json();
-    const { title, excerpt, image, content } = body;
+    const title = body.title !== undefined ? body.title : existingPost.title;
+    const excerpt =
+      body.excerpt !== undefined ? body.excerpt : existingPost.excerpt;
+    const image = body.image !== undefined ? body.image : existingPost.image;
+    const content =
+      body.content !== undefined
+        ? (body.content ?? "")
+        : (existingPost.content ?? "");
+
+    // Chỉ dịch lại trường nào thay đổi nội dung VI hoặc đang thiếu bản dịch En
+    const titleEn =
+      title !== existingPost.title || !existingPost.titleEn
+        ? await translateViToEn(title)
+        : existingPost.titleEn;
+
+    const excerptEn =
+      excerpt !== existingPost.excerpt || !existingPost.excerptEn
+        ? await translateViToEn(excerpt)
+        : existingPost.excerptEn;
+
+    const contentEn =
+      content !== (existingPost.content ?? "") || !existingPost.contentEn
+        ? await translateViToEn(content)
+        : existingPost.contentEn;
 
     const updatedPost = await db.blogPost.update({
       where: { id },
       data: {
         title,
+        titleEn,
         excerpt,
+        excerptEn,
         image,
-        content: content || "",
+        content,
+        contentEn,
       },
     });
 

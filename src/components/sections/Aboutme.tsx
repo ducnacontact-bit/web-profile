@@ -3,12 +3,14 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
-import { translateText, translateList } from "@/lib/translator";
 
 interface AboutData {
   image?: string;
   paragraph1?: string;
+  paragraph1En?: string | null;
   paragraph2?: string;
+  paragraph2En?: string | null;
+  bioEn?: string | null;
   hireMeUrl?: string;
   cvUrl?: string;
 }
@@ -16,8 +18,10 @@ interface AboutData {
 interface SkillData {
   id: number;
   name: string;
+  nameEn?: string | null;
   percentage: number;
   category: string;
+  categoryEn?: string | null;
 }
 
 const uiText = {
@@ -41,6 +45,17 @@ const uiText = {
   },
 };
 
+function getLocalizedText(
+  viText: string | undefined | null,
+  enText: string | undefined | null,
+  lang: Lang,
+): string {
+  if (lang === "EN" && enText?.trim()) {
+    return enText;
+  }
+  return viText ?? "";
+}
+
 export default function About() {
   const { lang } = useLanguage();
   const t = uiText[lang];
@@ -48,34 +63,15 @@ export default function About() {
   const [aboutData, setAboutData] = useState<AboutData>({
     image: "",
     paragraph1: "",
+    paragraph1En: null,
     paragraph2: "",
+    paragraph2En: null,
+    bioEn: null,
     hireMeUrl: "#contact",
     cvUrl: "/cv.pdf",
   });
 
-  const [translatedAboutState, setTranslatedAboutState] = useState<{
-    lang: Lang | null;
-    data: AboutData;
-  }>({
-    lang: null,
-    data: {
-      image: "",
-      paragraph1: "",
-      paragraph2: "",
-      hireMeUrl: "#contact",
-      cvUrl: "/cv.pdf",
-    },
-  });
-
   const [skills, setSkills] = useState<SkillData[]>([]);
-  const [translatedSkillsState, setTranslatedSkillsState] = useState<{
-    lang: Lang | null;
-    items: SkillData[];
-  }>({
-    lang: null,
-    items: [],
-  });
-
   const [isLoadingAbout, setIsLoadingAbout] = useState(true);
 
   useEffect(() => {
@@ -124,82 +120,17 @@ export default function About() {
     };
   }, [t.loadAboutError, t.loadSkillsError]);
 
-  useEffect(() => {
-    let active = true;
-
-    async function applyAboutLanguage() {
-      const [p1, p2] = await Promise.all([
-        aboutData.paragraph1
-          ? translateText(aboutData.paragraph1, lang)
-          : Promise.resolve(""),
-        aboutData.paragraph2
-          ? translateText(aboutData.paragraph2, lang)
-          : Promise.resolve(""),
-      ]);
-
-      if (active) {
-        setTranslatedAboutState({
-          lang,
-          data: {
-            ...aboutData,
-            paragraph1: p1,
-            paragraph2: p2,
-          },
-        });
-      }
-    }
-
-    applyAboutLanguage();
-
-    return () => {
-      active = false;
-    };
-  }, [aboutData, lang]);
-
-  useEffect(() => {
-    let active = true;
-
-    async function applySkillsLanguage() {
-      if (skills.length === 0) {
-        if (active) setTranslatedSkillsState({ lang, items: [] });
-        return;
-      }
-
-      const nextSkills = await translateList(
-        skills,
-        lang,
-        async (skill, translate) => ({
-          ...skill,
-          name: await translate(skill.name),
-          category: skill.category
-            ? await translate(skill.category)
-            : skill.category,
-        }),
-        2,
-      );
-
-      if (active) {
-        setTranslatedSkillsState({ lang, items: nextSkills });
-      }
-    }
-
-    applySkillsLanguage();
-
-    return () => {
-      active = false;
-    };
-  }, [skills, lang]);
-
-  const displayAbout =
-    translatedAboutState.lang === lang ? translatedAboutState.data : aboutData;
-
-  const displaySkills =
-    translatedSkillsState.lang === lang &&
-    translatedSkillsState.items.length > 0
-      ? translatedSkillsState.items
-      : skills;
-
-  const avatarSrc = displayAbout.image || aboutData.image;
+  const paragraph1Text = getLocalizedText(
+    aboutData.paragraph1,
+    aboutData.paragraph1En ?? aboutData.bioEn,
+    lang,
+  );
+  const paragraph2Text = getLocalizedText(
+    aboutData.paragraph2,
+    aboutData.paragraph2En,
+    lang,
+  );
+  const avatarSrc = aboutData.image;
 
   return (
     <section
@@ -266,22 +197,22 @@ export default function About() {
               <p>{t.loading}</p>
             ) : (
               <>
-                <p>{displayAbout.paragraph1}</p>
-                <p>{displayAbout.paragraph2}</p>
+                <p>{paragraph1Text}</p>
+                <p>{paragraph2Text}</p>
               </>
             )}
           </div>
 
           <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4">
             <a
-              href={displayAbout.hireMeUrl || "#contact"}
+              href={aboutData.hireMeUrl || "#contact"}
               className="w-full sm:w-auto inline-flex items-center justify-center bg-neutral-900 text-white dark:bg-white dark:text-black px-6 sm:px-8 py-3 sm:py-3.5 text-xs font-bold uppercase tracking-widest transition-all duration-300 hover:bg-neutral-800 dark:hover:bg-neutral-200"
             >
               {t.hireMe}
             </a>
 
             <a
-              href={displayAbout.cvUrl || "/cv.pdf"}
+              href={aboutData.cvUrl || "/cv.pdf"}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full sm:w-auto inline-flex items-center justify-center border border-neutral-400 dark:border-white/40 px-6 sm:px-8 py-3 sm:py-3.5 text-xs font-bold uppercase tracking-widest text-neutral-900 dark:text-white transition-all duration-300 hover:border-neutral-900 dark:hover:border-white hover:bg-black/5 dark:hover:bg-white/10"
@@ -311,30 +242,34 @@ export default function About() {
         </div>
 
         <div className="grid grid-cols-1 gap-x-8 lg:gap-x-16 gap-y-6 sm:gap-y-8 md:grid-cols-2">
-          {displaySkills.map((skill, index) => (
-            <motion.div
-              key={skill.id}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: index * 0.1 }}
-              className="flex flex-col space-y-2"
-            >
-              <div className="flex justify-between gap-2 text-xs font-semibold tracking-wider text-neutral-700 dark:text-gray-300">
-                <span className="truncate">{skill.name}</span>
-                <span className="shrink-0">{skill.percentage}%</span>
-              </div>
-              <div className="relative h-[2px] w-full bg-neutral-200 dark:bg-neutral-800">
-                <motion.div
-                  initial={{ width: 0 }}
-                  whileInView={{ width: `${skill.percentage}%` }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 1, ease: "easeOut" }}
-                  className="absolute left-0 top-0 h-full bg-neutral-900 dark:bg-white"
-                />
-              </div>
-            </motion.div>
-          ))}
+          {skills.map((skill, index) => {
+            const skillName = getLocalizedText(skill.name, skill.nameEn, lang);
+
+            return (
+              <motion.div
+                key={skill.id}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.6, delay: index * 0.1 }}
+                className="flex flex-col space-y-2"
+              >
+                <div className="flex justify-between gap-2 text-xs font-semibold tracking-wider text-neutral-700 dark:text-gray-300">
+                  <span className="truncate">{skillName}</span>
+                  <span className="shrink-0">{skill.percentage}%</span>
+                </div>
+                <div className="relative h-[2px] w-full bg-neutral-200 dark:bg-neutral-800">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    whileInView={{ width: `${skill.percentage}%` }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 1, ease: "easeOut" }}
+                    className="absolute left-0 top-0 h-full bg-neutral-900 dark:bg-white"
+                  />
+                </div>
+              </motion.div>
+            );
+          })}
         </div>
       </div>
     </section>

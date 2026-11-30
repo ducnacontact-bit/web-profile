@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../lib/db"; // Hoặc "@/lib/db" tùy theo vị trí file của bạn
 import { requireAdmin } from "../../../lib/admin-auth";
+import { translateFieldsViToEn } from "../../../lib/auto-translate";
 
 // GET: Lấy tất cả dự án cho Admin hoặc Client
 export async function GET() {
@@ -24,13 +25,22 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { title, category, image, span, desc } = body;
 
+    const translated = await translateFieldsViToEn({
+      titleEn: title,
+      categoryEn: category,
+      descEn: desc,
+    });
+
     const newProject = await db.project.create({
       data: {
         title,
+        titleEn: translated.titleEn,
         category,
+        categoryEn: translated.categoryEn,
         image,
         span: span || "col-span-1 row-span-1",
         desc,
+        descEn: translated.descEn,
       },
     });
 

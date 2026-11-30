@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
-import { translateText, translateList } from "@/lib/translator";
 
 const translations = {
   EN: {
@@ -37,57 +36,42 @@ const translations = {
   },
 };
 
-const NAV_DICTIONARY: Record<string, { EN: string; VI: string }> = {
-  home: { EN: "Home", VI: "Trang chủ" },
-  "trang chủ": { EN: "Home", VI: "Trang chủ" },
-  about: { EN: "About", VI: "Giới thiệu" },
-  "about me": { EN: "About Me", VI: "Về tôi" },
-  "giới thiệu": { EN: "About", VI: "Giới thiệu" },
-  "về tôi": { EN: "About Me", VI: "Về tôi" },
-  services: { EN: "Services", VI: "Dịch vụ" },
-  "my services": { EN: "My Services", VI: "Dịch vụ của tôi" },
-  "dịch vụ": { EN: "Services", VI: "Dịch vụ" },
-  projects: { EN: "Projects", VI: "Dự án" },
-  portfolio: { EN: "Portfolio", VI: "Dự án" },
-  "dự án": { EN: "Projects", VI: "Dự án" },
-  resume: { EN: "Resume", VI: "Hồ sơ" },
-  "hồ sơ": { EN: "Resume", VI: "Hồ sơ" },
-  testimonials: { EN: "Testimonials", VI: "Đánh giá" },
-  "đánh giá": { EN: "Testimonials", VI: "Đánh giá" },
-  blog: { EN: "Blog", VI: "Bài viết" },
-  "bài viết": { EN: "Blog", VI: "Bài viết" },
-  contact: { EN: "Contact", VI: "Liên hệ" },
-  "liên hệ": { EN: "Contact", VI: "Liên hệ" },
-};
-
 interface NavbarChild {
   id: number;
   title: string;
+  titleEn?: string | null;
   url: string;
-  desc?: string;
+  desc?: string | null;
+  descEn?: string | null;
 }
 
 interface NavbarItem {
   id: number;
   title: string;
+  titleEn?: string | null;
   url: string;
   children?: NavbarChild[];
 }
 
-async function translateNavField(
-  text: string,
-  targetLang: Lang,
-): Promise<string> {
-  const raw = text ?? "";
-  const trimmed = raw.trim();
-  if (!trimmed) return raw;
-
-  const dictHit = NAV_DICTIONARY[trimmed.toLowerCase()];
-  if (dictHit) {
-    return dictHit[targetLang];
+function getLocalizedTitle(
+  item: { title: string; titleEn?: string | null },
+  language: Lang,
+): string {
+  if (language === "EN" && item.titleEn?.trim()) {
+    return item.titleEn;
   }
+  return item.title;
+}
 
-  return translateText(trimmed, targetLang);
+function getLocalizedDesc(
+  item: { desc?: string | null; descEn?: string | null },
+  language: Lang,
+  fallback: string,
+): string {
+  if (language === "EN" && item.descEn?.trim()) {
+    return item.descEn;
+  }
+  return item.desc?.trim() ? item.desc : fallback;
 }
 
 export default function Header() {
@@ -95,13 +79,6 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [navItems, setNavItems] = useState<NavbarItem[]>([]);
-  const [translatedNavState, setTranslatedNavState] = useState<{
-    lang: Lang | null;
-    items: NavbarItem[];
-  }>({
-    lang: null,
-    items: [],
-  });
   const [isDarkMode, setIsDarkMode] = useState(true);
 
   const [logoConfig, setLogoConfig] = useState({
@@ -168,62 +145,6 @@ export default function Header() {
     };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-
-    async function syncNavLanguage() {
-      if (navItems.length === 0) {
-        if (active) setTranslatedNavState({ lang: language, items: [] });
-        return;
-      }
-
-      const nextItems = await translateList(
-        navItems,
-        language,
-        async (item, translate) => {
-          const translatedTitle = await translateNavField(item.title, language);
-          const translatedChildren =
-            item.children && item.children.length > 0
-              ? await translateList(
-                  item.children,
-                  language,
-                  async (child) => ({
-                    ...child,
-                    title: await translateNavField(child.title, language),
-                    desc: child.desc
-                      ? await translate(child.desc)
-                      : child.desc,
-                  }),
-                  2,
-                )
-              : item.children;
-
-          return {
-            ...item,
-            title: translatedTitle,
-            children: translatedChildren,
-          };
-        },
-        2,
-      );
-
-      if (active) {
-        setTranslatedNavState({ lang: language, items: nextItems });
-      }
-    }
-
-    syncNavLanguage();
-
-    return () => {
-      active = false;
-    };
-  }, [navItems, language]);
-
-  const displayNavItems =
-    translatedNavState.lang === language && translatedNavState.items.length > 0
-      ? translatedNavState.items
-      : navItems;
-
   const toggleTheme = () => {
     const newMode = !isDarkMode;
     setIsDarkMode(newMode);
@@ -276,15 +197,17 @@ export default function Header() {
 
           <div className="flex items-center gap-2 sm:gap-4 lg:gap-6 shrink-0">
             <nav className="hidden items-center gap-5 lg:gap-7 md:flex">
-              {displayNavItems.map((item) => {
+              {navItems.map((item) => {
                 const hasChildren = item.children && item.children.length > 0;
+                const itemTitle = getLocalizedTitle(item, language);
+
                 return (
                   <div key={item.id} className="relative group py-2">
                     <a
                       href={item.url}
                       className="flex items-center whitespace-nowrap text-xs lg:text-sm font-semibold text-neutral-900 hover:text-black dark:text-gray-300 dark:hover:text-white transition-colors duration-300"
                     >
-                      <span>{item.title}</span>
+                      <span>{itemTitle}</span>
                       {hasChildren && (
                         <ChevronDown
                           size={14}
@@ -306,10 +229,14 @@ export default function Header() {
                                 className="group/item flex flex-col px-2.5 py-1.5 rounded-lg hover:bg-neutral-200/80 dark:hover:bg-white/5 transition-all duration-200"
                               >
                                 <span className="text-xs font-semibold text-neutral-900 dark:text-white group-hover/item:text-blue-600 dark:group-hover/item:text-blue-400 transition-colors line-clamp-1">
-                                  {child.title}
+                                  {getLocalizedTitle(child, language)}
                                 </span>
                                 <span className="text-[10px] text-neutral-600 dark:text-neutral-400 mt-0.5 line-clamp-1">
-                                  {child.desc || defaultChildDesc}
+                                  {getLocalizedDesc(
+                                    child,
+                                    language,
+                                    defaultChildDesc,
+                                  )}
                                 </span>
                               </a>
                             ))}
@@ -386,9 +313,10 @@ export default function Header() {
               <span className="text-[11px] font-bold tracking-wider text-neutral-600 dark:text-gray-500 uppercase">
                 {t.categories}
               </span>
-              {displayNavItems.map((item) => {
+              {navItems.map((item) => {
                 const hasChildren = item.children && item.children.length > 0;
                 const isOpen = openMobileMenus[item.id];
+                const itemTitle = getLocalizedTitle(item, language);
 
                 return (
                   <div key={item.id} className="flex flex-col gap-1.5">
@@ -397,7 +325,7 @@ export default function Header() {
                         onClick={() => toggleMobileSubmenu(item.id)}
                         className="inline-flex items-center text-sm font-semibold text-neutral-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-500 transition-colors w-fit text-left py-1 cursor-pointer"
                       >
-                        <span>{item.title}</span>
+                        <span>{itemTitle}</span>
                         <ChevronDown
                           size={14}
                           className={`ml-2 transition-transform duration-300 text-neutral-700 dark:text-neutral-400 shrink-0 ${
@@ -411,7 +339,7 @@ export default function Header() {
                         onClick={() => setSidebarOpen(false)}
                         className="text-sm font-semibold text-neutral-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-500 transition-colors py-1 w-fit"
                       >
-                        {item.title}
+                        {itemTitle}
                       </a>
                     )}
 
@@ -425,10 +353,14 @@ export default function Header() {
                             className="flex flex-col p-2 rounded-lg bg-neutral-200/50 dark:bg-white/5 hover:bg-neutral-200 dark:hover:bg-white/10 transition-colors"
                           >
                             <span className="text-xs font-semibold text-neutral-900 dark:text-gray-200">
-                              {child.title}
+                              {getLocalizedTitle(child, language)}
                             </span>
                             <span className="text-[10px] text-neutral-600 dark:text-neutral-400 mt-0.5 line-clamp-1">
-                              {child.desc || defaultChildDesc}
+                              {getLocalizedDesc(
+                                child,
+                                language,
+                                defaultChildDesc,
+                              )}
                             </span>
                           </a>
                         ))}

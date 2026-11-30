@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../lib/db";
 import { requireAdmin } from "../../../../lib/admin-auth";
+import { translateViToEn } from "../../../../lib/auto-translate";
 
 export async function DELETE(
   request: Request,
@@ -12,7 +13,7 @@ export async function DELETE(
   try {
     // Phải await params trước khi lấy id trên Next.js 15+
     const resolvedParams = await params;
-    const id = parseInt(resolvedParams.id);
+    const id = parseInt(resolvedParams.id, 10);
 
     if (isNaN(id)) {
       return NextResponse.json({ error: "ID không hợp lệ" }, { status: 400 });
@@ -45,10 +46,21 @@ export async function PUT(
 
   try {
     const resolvedParams = await params;
-    const id = parseInt(resolvedParams.id);
+    const id = parseInt(resolvedParams.id, 10);
 
     if (isNaN(id)) {
       return NextResponse.json({ error: "ID không hợp lệ" }, { status: 400 });
+    }
+
+    const existingResume = await db.resume.findUnique({
+      where: { id },
+    });
+
+    if (!existingResume) {
+      return NextResponse.json(
+        { error: "Không tìm thấy mục Resume" },
+        { status: 404 },
+      );
     }
 
     const body = await request.json();
@@ -61,15 +73,53 @@ export async function PUT(
       );
     }
 
+    const descText = desc || "";
+    const institutionValue =
+      type === "education" ? (institution ?? null) : null;
+    const roleValue = type === "experience" ? (role ?? null) : null;
+
+    const timeEn =
+      time !== existingResume.time || !existingResume.timeEn
+        ? await translateViToEn(time)
+        : existingResume.timeEn;
+
+    const titleEn =
+      title !== existingResume.title || !existingResume.titleEn
+        ? await translateViToEn(title)
+        : existingResume.titleEn;
+
+    const descEn =
+      descText !== (existingResume.desc ?? "") || !existingResume.descEn
+        ? await translateViToEn(descText)
+        : existingResume.descEn;
+
+    const institutionEn = institutionValue
+      ? institutionValue !== existingResume.institution ||
+        !existingResume.institutionEn
+        ? await translateViToEn(institutionValue)
+        : existingResume.institutionEn
+      : null;
+
+    const roleEn = roleValue
+      ? roleValue !== existingResume.role || !existingResume.roleEn
+        ? await translateViToEn(roleValue)
+        : existingResume.roleEn
+      : null;
+
     const updatedResume = await db.resume.update({
       where: { id },
       data: {
         type,
         time,
+        timeEn,
         title,
-        desc: desc || "",
-        institution: type === "education" ? institution : null,
-        role: type === "experience" ? role : null,
+        titleEn,
+        desc: descText,
+        descEn,
+        institution: institutionValue,
+        institutionEn,
+        role: roleValue,
+        roleEn,
       },
     });
 

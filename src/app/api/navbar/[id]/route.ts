@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../lib/db"; // Trỏ đúng đường dẫn đến file khởi tạo Prisma/DB của bạn
 import { requireAdmin } from "../../../../lib/admin-auth";
+import { translateViToEn } from "../../../../lib/auto-translate";
 
 // PUT: Cập nhật mục menu Navbar theo ID
 export async function PUT(
@@ -13,13 +14,36 @@ export async function PUT(
   try {
     const resolvedParams = await params;
     const id = Number(resolvedParams.id);
+
+    if (isNaN(id)) {
+      return NextResponse.json({ error: "ID không hợp lệ" }, { status: 400 });
+    }
+
+    const existingNav = await db.navbarItem.findUnique({
+      where: { id },
+    });
+
+    if (!existingNav) {
+      return NextResponse.json(
+        { error: "Không tìm thấy mục menu" },
+        { status: 404 },
+      );
+    }
+
     const body = await request.json();
-    const { title, url } = body;
+    const title = body.title !== undefined ? body.title : existingNav.title;
+    const url = body.url !== undefined ? body.url : existingNav.url;
+
+    const titleEn =
+      title !== existingNav.title || !existingNav.titleEn
+        ? await translateViToEn(title)
+        : existingNav.titleEn;
 
     const updatedNav = await db.navbarItem.update({
       where: { id },
       data: {
         title,
+        titleEn,
         url,
       },
     });

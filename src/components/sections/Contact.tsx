@@ -3,17 +3,18 @@
 import React, { useState, useEffect } from "react";
 import { Headphones, MapPin, Mail, Send, Edit3 } from "lucide-react";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
-import { translateText } from "@/lib/translator";
 
 interface ContactConfig {
   phone: string;
   address: string;
+  addressEn?: string | null;
   email: string;
 }
 
 const FALLBACK_CONTACT: ContactConfig = {
   phone: "+0044 545 989 626\n+8801 909 130 830",
   address: "28 Green Tower, Street Name,\nNew York City, USA",
+  addressEn: null,
   email: "www.marveltheme.com\nwww.yourmail@gmail.com",
 };
 
@@ -52,19 +53,19 @@ const uiText = {
   },
 };
 
+function getLocalizedAddress(contact: ContactConfig, lang: Lang): string {
+  if (lang === "EN" && contact.addressEn?.trim()) {
+    return contact.addressEn;
+  }
+  return contact.address || FALLBACK_CONTACT.address;
+}
+
 export default function Contact() {
   const { lang } = useLanguage();
   const t = uiText[lang];
 
   const [contactInfo, setContactInfo] =
     useState<ContactConfig>(FALLBACK_CONTACT);
-  const [translatedAddressState, setTranslatedAddressState] = useState<{
-    lang: Lang | null;
-    address: string;
-  }>({
-    lang: null,
-    address: FALLBACK_CONTACT.address,
-  });
 
   const [formData, setFormData] = useState({
     name: "",
@@ -90,6 +91,7 @@ export default function Contact() {
             address: info.address?.trim()
               ? info.address
               : FALLBACK_CONTACT.address,
+            addressEn: info.addressEn ?? null,
             email: info.email?.trim() ? info.email : FALLBACK_CONTACT.email,
           });
         }
@@ -101,32 +103,7 @@ export default function Contact() {
     };
   }, []);
 
-  // Dịch địa chỉ từ DB theo ngôn ngữ hiện tại (VI / EN) mà không đè dữ liệu mẫu cứng
-  useEffect(() => {
-    let active = true;
-    const sourceAddress = contactInfo.address || FALLBACK_CONTACT.address;
-
-    async function syncAddressLanguage() {
-      const nextAddress = await translateText(sourceAddress, lang);
-      if (active) {
-        setTranslatedAddressState({
-          lang,
-          address: nextAddress || sourceAddress,
-        });
-      }
-    }
-
-    syncAddressLanguage();
-
-    return () => {
-      active = false;
-    };
-  }, [contactInfo.address, lang]);
-
-  const displayAddress =
-    translatedAddressState.lang === lang
-      ? translatedAddressState.address
-      : contactInfo.address || FALLBACK_CONTACT.address;
+  const displayAddress = getLocalizedAddress(contactInfo, lang);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

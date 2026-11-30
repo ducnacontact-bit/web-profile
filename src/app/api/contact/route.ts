@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../lib/db";
 import { requireAdmin } from "../../../lib/admin-auth";
+import { translateViToEn } from "../../../lib/auto-translate";
 
 export const dynamic = "force-dynamic";
 
 const DEFAULT_CONTACT = {
   phone: "+0044 545 989 626\n+8801 909 130 830",
   address: "28 Green Tower, Street Name,\nNew York City, USA",
+  addressEn: "28 Green Tower, Street Name,\nNew York City, USA",
   email: "www.marveltheme.com\nwww.yourmail@gmail.com",
 };
 
@@ -53,13 +55,18 @@ export async function POST(request: Request) {
       orderBy: { id: "asc" },
     });
 
+    const addressEn =
+      !existing || address !== existing.address || !existing.addressEn
+        ? await translateViToEn(address)
+        : existing.addressEn;
+
     const saved = existing
       ? await db.contactInfo.update({
           where: { id: existing.id },
-          data: { phone, address, email },
+          data: { phone, address, addressEn, email },
         })
       : await db.contactInfo.create({
-          data: { phone, address, email },
+          data: { phone, address, addressEn, email },
         });
 
     return NextResponse.json(

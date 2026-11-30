@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../lib/db";
 import { requireAdmin } from "../../../lib/admin-auth";
+import { translateFieldsViToEn } from "../../../lib/auto-translate";
 
 // GET: Lấy tất cả dịch vụ cho Admin hoặc ngoài Client
 export async function GET() {
@@ -24,12 +25,21 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { title, iconName, shortDesc, fullDetail } = body;
 
+    const translated = await translateFieldsViToEn({
+      titleEn: title,
+      shortDescEn: shortDesc,
+      fullDetailEn: fullDetail,
+    });
+
     const newService = await db.service.create({
       data: {
         title,
+        titleEn: translated.titleEn,
         iconName: iconName || "Monitor", // Giá trị mặc định nếu không chọn icon
         shortDesc,
+        shortDescEn: translated.shortDescEn,
         fullDetail,
+        fullDetailEn: translated.fullDetailEn,
       },
     });
 

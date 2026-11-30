@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../../lib/db";
 import { requireAdmin } from "../../../../lib/admin-auth";
+import { translateViToEn } from "../../../../lib/auto-translate";
 
-// PUT: Cập nhật danh mục theo ID
+// PUT: Cập nhật bài viết blog theo ID
 export async function PUT(
   request: Request,
-  { params }: { params: Promise<{ id: string }> | { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const authError = await requireAdmin();
   if (authError) return authError;
@@ -13,67 +14,100 @@ export async function PUT(
   try {
     const resolvedParams = await params;
     const id = Number(resolvedParams.id);
+
     if (isNaN(id)) {
       return NextResponse.json({ error: "ID không hợp lệ" }, { status: 400 });
     }
 
-    const body = await request.json();
-    const { name } = body;
+    const existingPost = await db.blogPost.findUnique({
+      where: { id },
+    });
 
-    if (!name) {
+    if (!existingPost) {
       return NextResponse.json(
-        { error: "Tên danh mục không được để trống" },
-        { status: 400 },
+        { error: "Không tìm thấy bài viết" },
+        { status: 404 },
       );
     }
 
-    const updatedCategory = await db.category.update({
+    const body = await request.json();
+    const title = body.title !== undefined ? body.title : existingPost.title;
+    const excerpt =
+      body.excerpt !== undefined ? body.excerpt : existingPost.excerpt;
+    const image = body.image !== undefined ? body.image : existingPost.image;
+    const content =
+      body.content !== undefined
+        ? (body.content ?? "")
+        : (existingPost.content ?? "");
+
+    // Chỉ dịch lại trường nào thay đổi nội dung VI hoặc đang thiếu bản dịch En
+    const titleEn =
+      title !== existingPost.title || !existingPost.titleEn
+        ? await translateViToEn(title)
+        : existingPost.titleEn;
+
+    const excerptEn =
+      excerpt !== existingPost.excerpt || !existingPost.excerptEn
+        ? await translateViToEn(excerpt)
+        : existingPost.excerptEn;
+
+    const contentEn =
+      content !== (existingPost.content ?? "") || !existingPost.contentEn
+        ? await translateViToEn(content)
+        : existingPost.contentEn;
+
+    const updatedPost = await db.blogPost.update({
       where: { id },
-      data: { name: name.trim() },
+      data: {
+        title,
+        titleEn,
+        excerpt,
+        excerptEn,
+        image,
+        content,
+        contentEn,
+      },
     });
 
-    return NextResponse.json(updatedCategory, { status: 200 });
+    return NextResponse.json(updatedPost, { status: 200 });
   } catch (error) {
-    console.error("Lỗi cập nhật danh mục:", error);
+    console.error("Lỗi cập nhật blog:", error);
     return NextResponse.json(
-      { error: "Không thể cập nhật danh mục" },
+      { error: "Lỗi server khi cập nhật bài viết" },
       { status: 500 },
     );
   }
 }
 
+// DELETE: Xóa bài viết blog theo ID
 export async function DELETE(
   request: Request,
-  context: { params: Promise<{ id: string }> | { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const authError = await requireAdmin();
   if (authError) return authError;
 
   try {
-    const params = await context.params;
-    // Chuyển id sang kiểu số (Number) vì database dùng Int (phù hợp với hàm PUT)
-    const id = Number(params.id);
+    const resolvedParams = await params;
+    const id = Number(resolvedParams.id);
 
     if (isNaN(id)) {
       return NextResponse.json({ error: "ID không hợp lệ" }, { status: 400 });
     }
 
-    // Thực hiện xóa
-    const deletedCategory = await db.category.delete({
+    await db.blogPost.delete({
       where: { id },
     });
 
-    return NextResponse.json({ message: "Xóa thành công", deletedCategory });
-  } catch (error: any) {
-    // Mã lỗi P2025 của Prisma: Record to delete does not exist.
-    if (error.code === "P2025") {
-      return NextResponse.json(
-        { error: "Không tìm thấy danh mục để xóa" },
-        { status: 404 },
-      );
-    }
-
-    console.error("Lỗi xóa danh mục:", error);
-    return NextResponse.json({ error: "Lỗi Server Internal" }, { status: 500 });
+    return NextResponse.json({
+      success: true,
+      message: "Đã xóa bài viết thành công",
+    });
+  } catch (error) {
+    console.error("Lỗi khi xóa blog:", error);
+    return NextResponse.json(
+      { error: "Lỗi server khi xóa bài viết" },
+      { status: 500 },
+    );
   }
 }

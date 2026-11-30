@@ -3,16 +3,20 @@
 import React, { useState, useEffect } from "react";
 import { GraduationCap, Briefcase } from "lucide-react";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
-import { translateList } from "@/lib/translator";
 
 interface ResumeItem {
   id: number;
   type: string;
   time: string;
+  timeEn?: string | null;
   title: string;
+  titleEn?: string | null;
   desc: string;
+  descEn?: string | null;
   institution?: string | null;
+  institutionEn?: string | null;
   role?: string | null;
+  roleEn?: string | null;
 }
 
 const uiText = {
@@ -34,18 +38,22 @@ const uiText = {
   },
 };
 
+function getLocalizedText(
+  viText: string | null | undefined,
+  enText: string | null | undefined,
+  lang: Lang,
+): string {
+  if (lang === "EN" && enText?.trim()) {
+    return enText;
+  }
+  return viText ?? "";
+}
+
 export default function Resume() {
   const { lang } = useLanguage();
   const t = uiText[lang];
 
   const [resumes, setResumes] = useState<ResumeItem[]>([]);
-  const [translatedState, setTranslatedState] = useState<{
-    lang: Lang | null;
-    items: ResumeItem[];
-  }>({
-    lang: null,
-    items: [],
-  });
 
   useEffect(() => {
     fetch("/api/resume", { cache: "no-store" })
@@ -58,54 +66,8 @@ export default function Resume() {
       .catch((err) => console.error(t.fetchError, err));
   }, [t.fetchError]);
 
-  useEffect(() => {
-    let active = true;
-
-    async function syncResumesLanguage() {
-      if (resumes.length === 0) {
-        if (active) setTranslatedState({ lang, items: [] });
-        return;
-      }
-
-      const nextResumes = await translateList(
-        resumes,
-        lang,
-        async (item, translate) => ({
-          ...item,
-          time: item.time ? await translate(item.time) : item.time,
-          title: await translate(item.title),
-          desc: await translate(item.desc),
-          institution: item.institution
-            ? await translate(item.institution)
-            : item.institution,
-          role: item.role ? await translate(item.role) : item.role,
-        }),
-        2,
-      );
-
-      if (active) {
-        setTranslatedState({ lang, items: nextResumes });
-      }
-    }
-
-    syncResumesLanguage();
-
-    return () => {
-      active = false;
-    };
-  }, [resumes, lang]);
-
-  const displayResumes =
-    translatedState.lang === lang && translatedState.items.length > 0
-      ? translatedState.items
-      : resumes;
-
-  const educationList = displayResumes.filter(
-    (item) => item.type === "education",
-  );
-  const experienceList = displayResumes.filter(
-    (item) => item.type === "experience",
-  );
+  const educationList = resumes.filter((item) => item.type === "education");
+  const experienceList = resumes.filter((item) => item.type === "experience");
 
   return (
     <section
@@ -132,28 +94,43 @@ export default function Resume() {
               {educationList.length === 0 ? (
                 <p className="text-xs text-neutral-500">{t.emptyEducation}</p>
               ) : (
-                educationList.map((item) => (
-                  <div
-                    key={item.id}
-                    className="bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 p-4 sm:p-6 lg:p-8 relative group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 shadow-sm rounded-xl"
-                  >
-                    <span className="text-[11px] sm:text-xs text-neutral-500 dark:text-gray-400 block mb-2 sm:mb-3 font-medium">
-                      {item.time}
-                    </span>
-                    <h4 className="text-base sm:text-lg font-bold text-neutral-900 dark:text-white mb-2">
-                      {item.title}
-                    </h4>
-                    <p className="text-xs sm:text-sm text-neutral-600 dark:text-gray-400 leading-relaxed mb-4 sm:mb-6 whitespace-pre-line">
-                      {item.desc}
-                    </p>
-                    {item.institution && (
-                      <span className="text-xs font-semibold text-neutral-700 dark:text-gray-300 block mb-3 sm:mb-4">
-                        {item.institution}
+                educationList.map((item) => {
+                  const time = getLocalizedText(item.time, item.timeEn, lang);
+                  const title = getLocalizedText(
+                    item.title,
+                    item.titleEn,
+                    lang,
+                  );
+                  const desc = getLocalizedText(item.desc, item.descEn, lang);
+                  const institution = getLocalizedText(
+                    item.institution,
+                    item.institutionEn,
+                    lang,
+                  );
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 p-4 sm:p-6 lg:p-8 relative group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 shadow-sm rounded-xl"
+                    >
+                      <span className="text-[11px] sm:text-xs text-neutral-500 dark:text-gray-400 block mb-2 sm:mb-3 font-medium">
+                        {time}
                       </span>
-                    )}
-                    <div className="w-full h-[1px] bg-neutral-300 dark:bg-white/10" />
-                  </div>
-                ))
+                      <h4 className="text-base sm:text-lg font-bold text-neutral-900 dark:text-white mb-2">
+                        {title}
+                      </h4>
+                      <p className="text-xs sm:text-sm text-neutral-600 dark:text-gray-400 leading-relaxed mb-4 sm:mb-6 whitespace-pre-line">
+                        {desc}
+                      </p>
+                      {institution && (
+                        <span className="text-xs font-semibold text-neutral-700 dark:text-gray-300 block mb-3 sm:mb-4">
+                          {institution}
+                        </span>
+                      )}
+                      <div className="w-full h-[1px] bg-neutral-300 dark:bg-white/10" />
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>
@@ -170,28 +147,39 @@ export default function Resume() {
               {experienceList.length === 0 ? (
                 <p className="text-xs text-neutral-500">{t.emptyExperience}</p>
               ) : (
-                experienceList.map((item) => (
-                  <div
-                    key={item.id}
-                    className="bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 p-4 sm:p-6 lg:p-8 relative group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 shadow-sm rounded-xl"
-                  >
-                    <span className="text-[11px] sm:text-xs text-neutral-500 dark:text-gray-400 block mb-2 sm:mb-3 font-medium">
-                      {item.time}
-                    </span>
-                    <h4 className="text-base sm:text-lg font-bold text-neutral-900 dark:text-white mb-2">
-                      {item.title}
-                    </h4>
-                    <p className="text-xs sm:text-sm text-neutral-600 dark:text-gray-400 leading-relaxed mb-4 sm:mb-6 whitespace-pre-line">
-                      {item.desc}
-                    </p>
-                    {item.role && (
-                      <span className="text-xs font-semibold text-neutral-700 dark:text-gray-300 block mb-3 sm:mb-4">
-                        {item.role}
+                experienceList.map((item) => {
+                  const time = getLocalizedText(item.time, item.timeEn, lang);
+                  const title = getLocalizedText(
+                    item.title,
+                    item.titleEn,
+                    lang,
+                  );
+                  const desc = getLocalizedText(item.desc, item.descEn, lang);
+                  const role = getLocalizedText(item.role, item.roleEn, lang);
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 p-4 sm:p-6 lg:p-8 relative group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 shadow-sm rounded-xl"
+                    >
+                      <span className="text-[11px] sm:text-xs text-neutral-500 dark:text-gray-400 block mb-2 sm:mb-3 font-medium">
+                        {time}
                       </span>
-                    )}
-                    <div className="w-full h-[1px] bg-neutral-300 dark:bg-white/10" />
-                  </div>
-                ))
+                      <h4 className="text-base sm:text-lg font-bold text-neutral-900 dark:text-white mb-2">
+                        {title}
+                      </h4>
+                      <p className="text-xs sm:text-sm text-neutral-600 dark:text-gray-400 leading-relaxed mb-4 sm:mb-6 whitespace-pre-line">
+                        {desc}
+                      </p>
+                      {role && (
+                        <span className="text-xs font-semibold text-neutral-700 dark:text-gray-300 block mb-3 sm:mb-4">
+                          {role}
+                        </span>
+                      )}
+                      <div className="w-full h-[1px] bg-neutral-300 dark:bg-white/10" />
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>

@@ -4,12 +4,14 @@ import { useState, useEffect } from "react";
 import { ArrowDown } from "lucide-react";
 import { motion } from "framer-motion";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
-import { translateText, translateList } from "@/lib/translator";
 
 interface HeroData {
-  roles?: string[] | string;
-  greeting?: string;
-  description?: string;
+  roles?: string[] | string | null;
+  rolesEn?: string[] | string | null;
+  greeting?: string | null;
+  greetingEn?: string | null;
+  description?: string | null;
+  descriptionEn?: string | null;
   darkBgUrl?: string;
   lightBgUrl?: string;
   socials?:
@@ -18,13 +20,6 @@ interface HeroData {
         url: string;
       }[]
     | string;
-}
-
-interface HeroDisplayState {
-  lang: Lang | null;
-  greeting: string;
-  description: string;
-  roles: string[];
 }
 
 const uiText = {
@@ -46,25 +41,82 @@ const uiText = {
   },
 };
 
+function parseRolesInput(
+  input: string[] | string | null | undefined,
+): string[] {
+  if (!input) return [];
+  if (Array.isArray(input)) {
+    return input.map((r) => String(r).trim()).filter(Boolean);
+  }
+  if (typeof input === "string") {
+    const trimmed = input.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed.map((r) => String(r).trim()).filter(Boolean);
+        }
+      } catch {
+        // Fallback sang tách dấu phẩy nếu không phải JSON hợp lệ
+      }
+    }
+    return trimmed
+      .split(",")
+      .map((r) => r.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function getLocalizedText(
+  viText: string | null | undefined,
+  enText: string | null | undefined,
+  lang: Lang,
+  fallback: string,
+): string {
+  if (lang === "EN" && enText?.trim()) {
+    return enText;
+  }
+  if (viText?.trim()) {
+    return viText;
+  }
+  return fallback;
+}
+
+function getLocalizedRoles(
+  viRoles: string[] | string | null | undefined,
+  enRoles: string[] | string | null | undefined,
+  lang: Lang,
+  fallback: string[],
+): string[] {
+  const parsedEn = parseRolesInput(enRoles);
+  const parsedVi = parseRolesInput(viRoles);
+
+  if (lang === "EN" && parsedEn.length > 0) {
+    return parsedEn;
+  }
+  if (parsedVi.length > 0) {
+    return parsedVi;
+  }
+  return fallback;
+}
+
 export default function Hero() {
   const { lang } = useLanguage();
   const t = uiText[lang];
 
   const [isLoaded, setIsLoaded] = useState(false);
   const [heroData, setHeroData] = useState<HeroData>({
-    roles: uiText.EN.defaultRoles,
-    greeting: uiText.EN.defaultGreeting,
-    description: uiText.EN.defaultDescription,
+    roles: uiText.VI.defaultRoles,
+    rolesEn: uiText.EN.defaultRoles,
+    greeting: uiText.VI.defaultGreeting,
+    greetingEn: uiText.EN.defaultGreeting,
+    description: uiText.VI.defaultDescription,
+    descriptionEn: uiText.EN.defaultDescription,
     darkBgUrl: "",
     lightBgUrl: "",
     socials: [],
-  });
-
-  const [translatedHero, setTranslatedHero] = useState<HeroDisplayState>({
-    lang: null,
-    greeting: uiText.EN.defaultGreeting,
-    description: uiText.EN.defaultDescription,
-    roles: uiText.EN.defaultRoles,
   });
 
   const [currentRoleIndex, setCurrentRoleIndex] = useState(0);
@@ -91,9 +143,12 @@ export default function Hero() {
           }
 
           setHeroData({
-            roles: data.roles || uiText.EN.defaultRoles,
-            greeting: data.greeting || uiText.EN.defaultGreeting,
-            description: data.description || uiText.EN.defaultDescription,
+            roles: data.roles ?? uiText.VI.defaultRoles,
+            rolesEn: data.rolesEn ?? null,
+            greeting: data.greeting ?? uiText.VI.defaultGreeting,
+            greetingEn: data.greetingEn ?? null,
+            description: data.description ?? uiText.VI.defaultDescription,
+            descriptionEn: data.descriptionEn ?? null,
             darkBgUrl: data.darkBgUrl || "",
             lightBgUrl: data.lightBgUrl || "",
             socials: parsedSocials,
@@ -104,84 +159,32 @@ export default function Hero() {
       .finally(() => setIsLoaded(true));
   }, [t.fetchError]);
 
+  const displayGreeting = getLocalizedText(
+    heroData.greeting,
+    heroData.greetingEn,
+    lang,
+    t.defaultGreeting,
+  );
+
+  const displayDescription = getLocalizedText(
+    heroData.description,
+    heroData.descriptionEn,
+    lang,
+    t.defaultDescription,
+  );
+
+  const displayRoles = getLocalizedRoles(
+    heroData.roles,
+    heroData.rolesEn,
+    lang,
+    t.defaultRoles,
+  );
+
   useEffect(() => {
-    let active = true;
-
-    const rawRoles: string[] = Array.isArray(heroData.roles)
-      ? heroData.roles
-      : typeof heroData.roles === "string"
-        ? heroData.roles
-            .split(",")
-            .map((r) => r.trim())
-            .filter(Boolean)
-        : t.defaultRoles;
-
-    async function syncLanguage() {
-      const [nextGreeting, nextDescription, translatedRoles] =
-        await Promise.all([
-          heroData.greeting
-            ? translateText(heroData.greeting, lang)
-            : Promise.resolve(t.defaultGreeting),
-          heroData.description
-            ? translateText(heroData.description, lang)
-            : Promise.resolve(t.defaultDescription),
-          rawRoles.length > 0
-            ? translateList(
-                rawRoles,
-                lang,
-                async (role, translate) => translate(role),
-                2,
-              )
-            : Promise.resolve(t.defaultRoles),
-        ]);
-
-      if (active) {
-        const finalRoles =
-          translatedRoles.length > 0 ? translatedRoles : t.defaultRoles;
-        setTranslatedHero({
-          lang,
-          greeting: nextGreeting || t.defaultGreeting,
-          description: nextDescription || t.defaultDescription,
-          roles: finalRoles,
-        });
-        setCurrentRoleIndex(0);
-        setCurrentText("");
-        setIsDeleting(false);
-      }
-    }
-
-    syncLanguage();
-
-    return () => {
-      active = false;
-    };
-  }, [heroData, lang, t.defaultGreeting, t.defaultDescription, t.defaultRoles]);
-
-  const fallbackRoles: string[] = Array.isArray(heroData.roles)
-    ? heroData.roles
-    : typeof heroData.roles === "string"
-      ? heroData.roles
-          .split(",")
-          .map((r) => r.trim())
-          .filter(Boolean)
-      : t.defaultRoles;
-
-  const displayGreeting =
-    translatedHero.lang === lang
-      ? translatedHero.greeting
-      : heroData.greeting || t.defaultGreeting;
-
-  const displayDescription =
-    translatedHero.lang === lang
-      ? translatedHero.description
-      : heroData.description || t.defaultDescription;
-
-  const displayRoles =
-    translatedHero.lang === lang && translatedHero.roles.length > 0
-      ? translatedHero.roles
-      : fallbackRoles.length > 0
-        ? fallbackRoles
-        : t.defaultRoles;
+    setCurrentRoleIndex(0);
+    setCurrentText("");
+    setIsDeleting(false);
+  }, [lang, heroData.roles, heroData.rolesEn]);
 
   useEffect(() => {
     const checkTheme = () => {

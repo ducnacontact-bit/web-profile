@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../lib/db";
 import { requireAdmin } from "../../../lib/admin-auth";
+import { translateViToEn } from "../../../lib/auto-translate";
 
 // GET: Lấy danh sách danh mục
 export async function GET() {
@@ -34,9 +35,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // Kiểm tra xem danh mục đã tồn tại hay chưa (tùy chọn)
+    const trimmedName = name.trim();
+
+    // Kiểm tra xem danh mục đã tồn tại hay chưa
     const existingCategory = await db.category.findFirst({
-      where: { name: name.trim() },
+      where: { name: trimmedName },
     });
 
     if (existingCategory) {
@@ -46,9 +49,12 @@ export async function POST(request: Request) {
       );
     }
 
+    const nameEn = await translateViToEn(trimmedName);
+
     const newCategory = await db.category.create({
       data: {
-        name: name.trim(),
+        name: trimmedName,
+        nameEn,
       },
     });
 

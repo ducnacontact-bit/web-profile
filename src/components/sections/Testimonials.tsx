@@ -4,14 +4,15 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Trophy, Heart, Briefcase, Award, Quote } from "lucide-react";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
-import { translateList } from "@/lib/translator";
 
 interface TestimonialItem {
   id: number;
   name: string;
   role: string;
+  roleEn?: string | null;
   image: string;
   content: string;
+  contentEn?: string | null;
 }
 
 const uiText = {
@@ -39,19 +40,23 @@ const uiText = {
   },
 };
 
+function getLocalizedText(
+  viText: string | null | undefined,
+  enText: string | null | undefined,
+  lang: Lang,
+): string {
+  if (lang === "EN" && enText?.trim()) {
+    return enText;
+  }
+  return viText ?? "";
+}
+
 export default function Testimonials() {
   const { lang } = useLanguage();
   const t = uiText[lang];
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [testimonials, setTestimonials] = useState<TestimonialItem[]>([]);
-  const [translatedState, setTranslatedState] = useState<{
-    lang: Lang | null;
-    items: TestimonialItem[];
-  }>({
-    lang: null,
-    items: [],
-  });
   const [isMobileView, setIsMobileView] = useState(false);
 
   useEffect(() => {
@@ -74,45 +79,8 @@ export default function Testimonials() {
       .catch((err) => console.error(t.fetchError, err));
   }, [t.fetchError]);
 
-  useEffect(() => {
-    let active = true;
-
-    async function syncTestimonialsLanguage() {
-      if (testimonials.length === 0) {
-        if (active) setTranslatedState({ lang, items: [] });
-        return;
-      }
-
-      const nextItems = await translateList(
-        testimonials,
-        lang,
-        async (item, translate) => ({
-          ...item,
-          role: item.role ? await translate(item.role) : item.role,
-          content: await translate(item.content),
-        }),
-        2,
-      );
-
-      if (active) {
-        setTranslatedState({ lang, items: nextItems });
-      }
-    }
-
-    syncTestimonialsLanguage();
-
-    return () => {
-      active = false;
-    };
-  }, [testimonials, lang]);
-
-  const displayTestimonials =
-    translatedState.lang === lang && translatedState.items.length > 0
-      ? translatedState.items
-      : testimonials;
-
   const visibleCards = isMobileView ? 1 : 2;
-  const maxIndex = Math.max(0, displayTestimonials.length - visibleCards);
+  const maxIndex = Math.max(0, testimonials.length - visibleCards);
 
   useEffect(() => {
     if (currentIndex > maxIndex) {
@@ -175,7 +143,7 @@ export default function Testimonials() {
           </div>
         </div>
 
-        {displayTestimonials.length === 0 ? (
+        {testimonials.length === 0 ? (
           <div className="text-center py-12 sm:py-16 text-neutral-500 text-xs sm:text-sm">
             {t.emptyTestimonials}
           </div>
@@ -191,40 +159,53 @@ export default function Testimonials() {
                 animate={{ x: slideOffset }}
                 transition={{ type: "spring", stiffness: 300, damping: 30 }}
               >
-                {displayTestimonials.map((item) => (
-                  <div
-                    key={item.id}
-                    className="w-full lg:w-[calc(50%-12px)] flex-shrink-0 relative bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 p-5 sm:p-8 pt-14 sm:pt-16 hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 shadow-sm rounded-xl"
-                  >
-                    <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-20">
-                      <div className="relative w-14 h-14 sm:w-16 sm:h-16">
-                        <div className="w-full h-full overflow-hidden rounded-full border-4 border-neutral-200 dark:border-[#161616] bg-neutral-300 dark:bg-[#222] shadow-md transition-colors duration-300">
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="w-full h-full object-cover object-center"
-                          />
-                        </div>
-                        <div className="absolute bottom-0 right-0 bg-neutral-900 text-white dark:bg-white dark:text-black p-1 rounded-full shadow transition-colors duration-300">
-                          <Quote className="w-2.5 h-2.5 fill-current" />
+                {testimonials.map((item) => {
+                  const roleText = getLocalizedText(
+                    item.role,
+                    item.roleEn,
+                    lang,
+                  );
+                  const contentText = getLocalizedText(
+                    item.content,
+                    item.contentEn,
+                    lang,
+                  );
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="w-full lg:w-[calc(50%-12px)] flex-shrink-0 relative bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 p-5 sm:p-8 pt-14 sm:pt-16 hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 shadow-sm rounded-xl"
+                    >
+                      <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-20">
+                        <div className="relative w-14 h-14 sm:w-16 sm:h-16">
+                          <div className="w-full h-full overflow-hidden rounded-full border-4 border-neutral-200 dark:border-[#161616] bg-neutral-300 dark:bg-[#222] shadow-md transition-colors duration-300">
+                            <img
+                              src={item.image}
+                              alt={item.name}
+                              className="w-full h-full object-cover object-center"
+                            />
+                          </div>
+                          <div className="absolute bottom-0 right-0 bg-neutral-900 text-white dark:bg-white dark:text-black p-1 rounded-full shadow transition-colors duration-300">
+                            <Quote className="w-2.5 h-2.5 fill-current" />
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="text-center mb-3 sm:mb-4 mt-2">
-                      <h3 className="text-sm sm:text-base font-bold text-neutral-900 dark:text-white">
-                        {item.name}
-                      </h3>
-                      <span className="text-[11px] sm:text-xs text-neutral-500 dark:text-gray-400 font-medium">
-                        {item.role}
-                      </span>
-                    </div>
+                      <div className="text-center mb-3 sm:mb-4 mt-2">
+                        <h3 className="text-sm sm:text-base font-bold text-neutral-900 dark:text-white">
+                          {item.name}
+                        </h3>
+                        <span className="text-[11px] sm:text-xs text-neutral-500 dark:text-gray-400 font-medium">
+                          {roleText}
+                        </span>
+                      </div>
 
-                    <p className="text-xs sm:text-sm text-neutral-600 dark:text-gray-400 text-center leading-relaxed">
-                      {item.content}
-                    </p>
-                  </div>
-                ))}
+                      <p className="text-xs sm:text-sm text-neutral-600 dark:text-gray-400 text-center leading-relaxed">
+                        {contentText}
+                      </p>
+                    </div>
+                  );
+                })}
               </motion.div>
             </div>
 

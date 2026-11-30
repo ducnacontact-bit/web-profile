@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../lib/db";
 import { requireAdmin } from "../../../lib/admin-auth";
+import { translateFieldsViToEn } from "../../../lib/auto-translate";
 
 export async function GET() {
   try {
@@ -23,11 +24,18 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { name, percentage, category } = body;
 
+    const translated = await translateFieldsViToEn({
+      nameEn: name,
+      categoryEn: category,
+    });
+
     const newSkill = await db.skill.create({
       data: {
         name,
+        nameEn: translated.nameEn,
         percentage: Number(percentage), // Ép kiểu string sang Int ở đây
         category,
+        categoryEn: translated.categoryEn,
       },
     });
 

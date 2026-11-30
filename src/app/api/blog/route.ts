@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "../../../lib/db";
 import { requireAdmin } from "../../../lib/admin-auth";
+import { translateFieldsViToEn } from "../../../lib/auto-translate";
 
 // GET: Lấy toàn bộ danh sách bài viết blog
 export async function GET() {
@@ -34,12 +35,23 @@ export async function POST(request: Request) {
       );
     }
 
+    const contentText = content || "";
+
+    const translated = await translateFieldsViToEn({
+      titleEn: title,
+      excerptEn: excerpt,
+      contentEn: contentText,
+    });
+
     const newPost = await db.blogPost.create({
       data: {
         title,
+        titleEn: translated.titleEn,
         excerpt,
+        excerptEn: translated.excerptEn,
         image,
-        content: content || "",
+        content: contentText,
+        contentEn: translated.contentEn,
       },
     });
 

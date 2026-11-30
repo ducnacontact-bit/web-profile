@@ -32,7 +32,6 @@ export default function Footer() {
   return (
     <footer className="relative bg-[#0d0d0d] border-t border-white/10 px-4 sm:px-6 py-8 sm:py-12 lg:px-20 text-white">
       <div className="mx-auto w-full max-w-6xl flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6">
-        {/* Bản quyền thương hiệu */}
         <div className="text-center md:text-left">
           <p className="text-xs sm:text-sm text-gray-400">
             © {new Date().getFullYear()}{" "}
@@ -41,7 +40,6 @@ export default function Footer() {
           </p>
         </div>
 
-        {/* Các liên kết mạng xã hội / website */}
         <div className="flex items-center gap-3 sm:gap-4 text-gray-400 shrink-0">
           <a
             href="#facebook"
@@ -69,7 +67,6 @@ export default function Footer() {
           </a>
         </div>
 
-        {/* Nút cuộn lên đầu trang */}
         <div className="shrink-0">
           <button
             onClick={scrollToTop}
