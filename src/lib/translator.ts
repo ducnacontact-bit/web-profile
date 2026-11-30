@@ -1,31 +1,45 @@
-// src/lib/translator.ts
 import type { Lang } from "@/components/LanguageProvider";
 
 const translationCache = new Map<string, string>();
 const inflightMap = new Map<string, Promise<string>>();
 
-export function hasVietnameseDiacritics(text: string): boolean {
-  return /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(
-    text,
-  );
+function readPersistentCache(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(`tr_cache:${key}`);
+  } catch {
+    return null;
+  }
+}
+
+function writePersistentCache(key: string, value: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(`tr_cache:${key}`, value);
+  } catch {
+    // Bỏ qua nếu đầy bộ nhớ hoặc chế độ ẩn danh chặn
+  }
 }
 
 export async function translateText(
   text: string,
   targetLang: Lang,
-  retries = 2,
+  retries = 1,
 ): Promise<string> {
   const original = text ?? "";
   const trimmed = original.trim();
   if (!trimmed) return original;
 
   const cacheKey = `${targetLang}:${trimmed}`;
+
   if (translationCache.has(cacheKey)) {
-    const cached = translationCache.get(cacheKey)!;
-    if (!(targetLang === "EN" && hasVietnameseDiacritics(cached))) {
-      return cached;
-    }
-    translationCache.delete(cacheKey);
+    return translationCache.get(cacheKey)!;
+  }
+
+  const saved = readPersistentCache(cacheKey);
+  if (saved && saved.trim()) {
+    translationCache.set(cacheKey, saved);
+    return saved;
   }
 
   if (inflightMap.has(cacheKey)) {
@@ -52,13 +66,9 @@ export async function translateText(
 
           if (typeof translated === "string" && translated.trim()) {
             const clean = translated.trim();
-            const isValidForTarget =
-              targetLang === "EN" ? !hasVietnameseDiacritics(clean) : true;
-
-            if (isValidForTarget) {
-              translationCache.set(cacheKey, clean);
-              return clean;
-            }
+            translationCache.set(cacheKey, clean);
+            writePersistentCache(cacheKey, clean);
+            return clean;
           }
         }
       } catch {
@@ -66,7 +76,7 @@ export async function translateText(
       }
 
       if (attempt < retries) {
-        await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
+        await new Promise((r) => setTimeout(r, 150));
       }
     }
 
@@ -85,7 +95,7 @@ export async function translateList<T>(
   items: T[],
   targetLang: Lang,
   mapItem: (item: T, translate: (val: string) => Promise<string>) => Promise<T>,
-  batchSize = 2,
+  batchSize = 4,
 ): Promise<T[]> {
   const result: T[] = [];
   const run = (val: string) => translateText(val, targetLang);

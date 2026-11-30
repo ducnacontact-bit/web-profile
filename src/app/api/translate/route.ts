@@ -13,7 +13,7 @@ async function fetchGoogleTranslate(
 
   const res = await fetch(url, {
     cache: "no-store",
-    signal: AbortSignal.timeout(6000),
+    signal: AbortSignal.timeout(2500),
   });
 
   if (!res.ok) {
@@ -27,7 +27,7 @@ async function fetchGoogleTranslate(
 
   return {
     translatedText: translatedText || text,
-    ok: Boolean(translatedText),
+    ok: Boolean(translatedText && translatedText.trim()),
   };
 }
 
@@ -41,13 +41,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const rawText = String(text);
     const sl = targetLang === "VI" ? "en" : "vi";
     const tl = targetLang === "VI" ? "vi" : "en";
 
-    const maxRetries = 2;
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    for (let attempt = 0; attempt <= 1; attempt++) {
       try {
-        const result = await fetchGoogleTranslate(String(text), sl, tl);
+        const result = await fetchGoogleTranslate(rawText, sl, tl);
         if (result.ok) {
           return NextResponse.json({
             translatedText: result.translatedText,
@@ -55,16 +55,16 @@ export async function POST(request: Request) {
           });
         }
       } catch {
-        // Thử lại ở lần kế tiếp nếu còn lượt
+        // Thử lại 1 lần ngắn
       }
 
-      if (attempt < maxRetries) {
-        await sleep(250 * (attempt + 1));
+      if (attempt < 1) {
+        await sleep(150);
       }
     }
 
     return NextResponse.json({
-      translatedText: String(text),
+      translatedText: rawText,
       fallback: true,
     });
   } catch {
