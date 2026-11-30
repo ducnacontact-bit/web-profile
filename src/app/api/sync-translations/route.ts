@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { db } from "../../../../lib/db";
-import { requireAdmin } from "../../../../lib/admin-auth";
-import { translateFieldsViToEn } from "../../../../lib/auto-translate";
+import { db } from "../../../lib/db";
+import { requireAdmin } from "../../../lib/admin-auth";
+import { translateFieldsViToEn } from "../../../lib/auto-translate";
 
 export async function POST() {
   const authError = await requireAdmin();
@@ -54,7 +54,10 @@ export async function POST() {
     for (const item of heroes) {
       const tr = await translateFieldsViToEn({
         greetingEn: item.greeting,
-        rolesEn: item.roles,
+        rolesEn:
+          typeof item.roles === "string"
+            ? item.roles
+            : JSON.stringify(item.roles ?? ""),
         descriptionEn: item.description,
       });
       await db.heroSection.update({
