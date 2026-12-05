@@ -163,7 +163,7 @@ export default function About() {
                 <img
                   src={avatarSrc}
                   alt="Đức Nguyễn"
-                  className="h-full w-full object-cover grayscale contrast-125 transition-all duration-500 hover:grayscale-0"
+                  className="h-full w-full object-cover md:grayscale md:contrast-125 transition-all duration-500 md:hover:grayscale-0 md:hover:contrast-100"
                 />
               )}
             </div>
