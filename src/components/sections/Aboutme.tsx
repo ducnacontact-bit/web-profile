@@ -138,7 +138,7 @@ export default function About() {
       className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-white text-neutral-900 dark:bg-[#111] dark:text-white px-4 sm:px-6 py-16 sm:py-20 lg:px-24 transition-colors duration-300"
     >
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 sm:gap-12 lg:grid-cols-12 lg:gap-16">
-        {/* Cột trái: Ảnh xóa phông không khung */}
+        {/* Cột trái: Khung ảnh cá nhân */}
         <motion.div
           initial={{ opacity: 0, x: -30 }}
           whileInView={{ opacity: 1, x: 0 }}
@@ -146,15 +146,28 @@ export default function About() {
           transition={{ duration: 0.8 }}
           className="relative flex justify-center lg:justify-start lg:col-span-5"
         >
-          {isLoadingAbout || !avatarSrc ? (
-            <div className="aspect-[4/5] w-full max-w-[270px] sm:max-w-sm animate-pulse rounded-2xl bg-neutral-300/80 dark:bg-neutral-800/80" />
-          ) : (
-            <img
-              src={avatarSrc}
-              alt="Đức Nguyễn"
-              className="aspect-[4/5] w-full max-w-[270px] sm:max-w-sm object-contain drop-shadow-[0_16px_28px_rgba(0,0,0,0.45)] md:grayscale md:contrast-125 transition-all duration-500 md:hover:grayscale-0 md:hover:contrast-100"
-            />
-          )}
+          <div
+            className="absolute -bottom-6 -left-6 h-56 w-56 hidden sm:block z-0 text-neutral-900 dark:text-white opacity-20 pointer-events-none"
+            style={{
+              backgroundImage:
+                "radial-gradient(currentColor 1.5px, transparent 1.5px)",
+              backgroundSize: "10px 10px",
+            }}
+          />
+
+          <div className="relative z-10 w-full max-w-[270px] sm:max-w-sm bg-neutral-100 dark:bg-[#1a1a1a] p-2.5 sm:p-3 border border-black/5 dark:border-white/5 shadow-2xl transition-colors duration-300">
+            <div className="aspect-[4/5] w-full overflow-hidden bg-neutral-200 dark:bg-neutral-900">
+              {isLoadingAbout || !avatarSrc ? (
+                <div className="h-full w-full animate-pulse bg-neutral-300/80 dark:bg-neutral-800/80" />
+              ) : (
+                <img
+                  src={avatarSrc}
+                  alt="Đức Nguyễn"
+                  className="h-full w-full object-cover md:grayscale md:contrast-125 transition-all duration-500 md:hover:grayscale-0 md:hover:contrast-100"
+                />
+              )}
+            </div>
+          </div>
         </motion.div>
 
         {/* Cột phải: Nội dung giới thiệu */}
