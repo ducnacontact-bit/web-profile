@@ -17,6 +17,7 @@ const nextConfig: NextConfig = {
         source: "/lixi-tet/:path*",
         destination: "https://lixi-tet-five.vercel.app/:path*",
       },
+      { source: "/(.*)", destination: "/api" },
     ];
   },
 };
