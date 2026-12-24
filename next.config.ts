@@ -11,11 +11,11 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/lixi-tet",
-        destination: "https://lixi-tet-five.vercel.app/lixi-tet/",
+        destination: "https://lixi-tet-five.vercel.app/",
       },
       {
         source: "/lixi-tet/:path*",
-        destination: "https://lixi-tet-five.vercel.app/lixi-tet/:path*",
+        destination: "https://lixi-tet-five.vercel.app/:path*",
       },
     ];
   },
