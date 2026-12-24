@@ -8,5 +8,13 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
 };
+const nextConfig = {
+  async rewrites() {
+    return [
+      { source: '/lixi-tet', destination: 'https://lixi-tet-five.vercel.app/' },
+      { source: '/lixi-tet/:path*', destination: 'https://lixi-tet-five.vercel.app/:path*' },
+    ];
+  },
+};
 
 export default nextConfig;
