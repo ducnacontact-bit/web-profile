@@ -29,18 +29,6 @@ export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [blogs, setBlogs] = useState([
-    {
-      id: 1,
-      title: "Xây dựng ứng dụng Web với Next.js và Tailwind CSS",
-      slug: "nextjs-tailwind-css",
-      image: "https://images.unsplash.com/photo-1555066931-4365d14bab8c",
-      excerpt: "Hướng dẫn chi tiết cách khởi tạo dự án chuẩn với Next.js.",
-      content: "Nội dung bài viết chi tiết...",
-      createdAt: "2026-06-01",
-    },
-  ]);
-
   const [projects, setProjects] = useState([
     {
       id: 1,
@@ -154,8 +142,6 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleDeleteBlog = (id: number) =>
-    setBlogs(blogs.filter((b) => b.id !== id));
   const handleDeleteProject = (id: number) =>
     setProjects(projects.filter((p) => p.id !== id));
   const handleDeleteTestimonial = (id: number) =>
@@ -248,13 +234,7 @@ export default function AdminDashboardPage() {
               onDelete={handleDeleteTestimonial}
             />
           )}
-          {activeTab === "blogs" && (
-            <BlogsTab
-              blogs={blogs}
-              onOpenModal={() => alert("Mở Modal Thêm Bài Viết")}
-              onDelete={handleDeleteBlog}
-            />
-          )}
+          {activeTab === "blogs" && <BlogsTab />}
           {activeTab === "categories" && (
             <CategoriesTab
               categories={categories}

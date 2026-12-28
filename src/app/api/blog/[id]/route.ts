@@ -83,14 +83,23 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const title = body.title !== undefined ? body.title : existingPost.title;
-    const excerpt =
-      body.excerpt !== undefined ? body.excerpt : existingPost.excerpt;
-    const image = body.image !== undefined ? body.image : existingPost.image;
+    const title = String(body.title ?? existingPost.title).trim();
+    const excerpt = String(body.excerpt ?? existingPost.excerpt).trim();
+    const image = String(body.image ?? existingPost.image).trim();
     const content =
       body.content !== undefined
-        ? (body.content ?? "")
+        ? String(body.content ?? "").trim()
         : (existingPost.content ?? "");
+    const published = typeof body.published === "boolean"
+      ? body.published
+      : existingPost.published;
+
+    if (!title || (published && (!excerpt || !image || !content.trim()))) {
+      return NextResponse.json(
+        { error: "Cần có tiêu đề; để đăng bài, hãy thêm mô tả, ảnh bìa và nội dung." },
+        { status: 400 },
+      );
+    }
 
     const titleEn = await resolveTranslation(
       title,
@@ -102,22 +111,21 @@ export async function PUT(
       existingPost.excerpt,
       existingPost.excerptEn,
     );
-    const contentEn = await resolveTranslation(
-      content,
-      existingPost.content,
-      existingPost.contentEn,
-    );
+    const contentEn = body.contentEn !== undefined
+      ? String(body.contentEn ?? "").trim() || null
+      : existingPost.contentEn;
 
     const updatedPost = await db.blogPost.update({
       where: { id },
       data: {
         title,
-        titleEn,
+        titleEn: String(body.titleEn ?? "").trim() || titleEn,
         excerpt,
-        excerptEn,
+        excerptEn: String(body.excerptEn ?? "").trim() || excerptEn,
         image,
         content,
         contentEn,
+        published,
       },
     });
 

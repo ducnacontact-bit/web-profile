@@ -23,6 +23,9 @@ export async function GET(request: Request) {
       return NextResponse.json(posts);
     }
 
+    const authError = await requireAdmin();
+    if (authError) return authError;
+
     const posts = await db.blogPost.findMany({
       orderBy: { createdAt: "desc" },
     });
@@ -43,32 +46,34 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { title, excerpt, image, content } = body;
+    const title = String(body.title ?? "").trim();
+    const excerpt = String(body.excerpt ?? "").trim();
+    const image = String(body.image ?? "").trim();
+    const content = String(body.content ?? "").trim();
+    const published = body.published !== false;
 
-    if (!title || !excerpt || !image) {
+    if (!title || (published && (!excerpt || !image || !content))) {
       return NextResponse.json(
-        { error: "Vui lòng nhập đầy đủ thông tin bắt buộc" },
+        { error: "Cần có tiêu đề; để đăng bài, hãy thêm mô tả, ảnh bìa và nội dung." },
         { status: 400 },
       );
     }
 
-    const contentText = content || "";
-
     const translated = await translateFieldsViToEn({
       titleEn: title,
       excerptEn: excerpt,
-      contentEn: contentText,
     });
 
     const newPost = await db.blogPost.create({
       data: {
         title,
-        titleEn: translated.titleEn,
+        titleEn: String(body.titleEn ?? "").trim() || translated.titleEn,
         excerpt,
-        excerptEn: translated.excerptEn,
+        excerptEn: String(body.excerptEn ?? "").trim() || translated.excerptEn,
         image,
-        content: contentText,
-        contentEn: translated.contentEn,
+        content,
+        contentEn: String(body.contentEn ?? "").trim() || null,
+        published,
       },
     });
 

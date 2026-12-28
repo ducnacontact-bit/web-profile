@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import BlogContent from "./BlogContent";
 
 interface BlogPost {
   id: number;
@@ -64,9 +65,7 @@ export default function BlogDetail({ id }: { id: string }) {
             <div className="mt-9 aspect-[16/9] overflow-hidden rounded-2xl bg-neutral-200 dark:bg-neutral-800">
               <img src={post.image} alt="" className="h-full w-full object-cover" />
             </div>
-            <div className="mt-10 whitespace-pre-wrap break-words text-sm leading-8 text-neutral-800 dark:text-neutral-200 sm:text-base">
-              {content || excerpt}
-            </div>
+            <div className="mt-10"><BlogContent content={content || excerpt || ""} /></div>
           </>
         )}
       </article>
