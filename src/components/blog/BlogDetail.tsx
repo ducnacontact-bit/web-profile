@@ -25,7 +25,7 @@ export default function BlogDetail({ post }: { post: BlogPost }) {
 
   return (
     <main className="min-h-screen bg-neutral-100 px-4 pb-20 pt-28 text-neutral-900 dark:bg-[#111] dark:text-white sm:px-6 sm:pt-32">
-      <article className="mx-auto max-w-[1200px]">
+      <article className="mx-auto max-w-[850px]">
         <Link href="/blog" className="inline-flex items-center gap-2 text-xs text-neutral-500 hover:text-neutral-900 dark:hover:text-white">
           <ArrowLeft size={15} /> {lang === "VI" ? "Tất cả bài viết" : "All posts"}
         </Link>
@@ -33,7 +33,7 @@ export default function BlogDetail({ post }: { post: BlogPost }) {
             <time dateTime={post.createdAt} className="mt-10 block text-xs text-neutral-500">
               {new Date(post.createdAt).toLocaleDateString(lang === "VI" ? "vi-VN" : "en-US")}
             </time>
-            <h2 className="mt-3 text-3xl font-bold leading-tight sm:text-5xl">{title}</h2>
+            <h3 className="mt-3 text-3xl font-bold leading-tight sm:text-5xl">{title}</h3>
             <p className="mt-5 text-base leading-7 text-neutral-600 dark:text-neutral-400">{excerpt}</p>
             <div className="mt-9 aspect-[16/9] overflow-hidden rounded-2xl bg-neutral-200 dark:bg-neutral-800">
               <img src={post.image} alt={title} className="h-full w-full object-cover" />
