@@ -24,6 +24,7 @@ export default function AdminDashboardPage() {
   const [checkingSession, setCheckingSession] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
+  const [overviewMessageCount, setOverviewMessageCount] = useState(0);
 
   const [activeTab, setActiveTab] = useState("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -194,7 +195,7 @@ export default function AdminDashboardPage() {
       <AdminSidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        messageCount={messages.length}
+        messageCount={overviewMessageCount}
         adminEmail={adminEmail}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -210,9 +211,8 @@ export default function AdminDashboardPage() {
         <main className="flex-1 p-3.5 sm:p-6 md:p-8 overflow-y-auto overflow-x-hidden">
           {activeTab === "overview" && (
             <OverviewTab
-              projectsCount={projects.length}
-              blogsCount={blogs.length}
-              messagesCount={messages.length}
+              onMessageCountChange={setOverviewMessageCount}
+              onSelectTab={setActiveTab}
             />
           )}
           {activeTab === "hero" && (
