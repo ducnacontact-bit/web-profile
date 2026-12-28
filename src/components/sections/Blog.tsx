@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Share2, Globe, MessageCircle, ExternalLink } from "lucide-react";
+import Link from "next/link";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
 
 interface BlogPostItem {
@@ -54,7 +55,7 @@ export default function Blog() {
   const [posts, setPosts] = useState<BlogPostItem[]>([]);
 
   useEffect(() => {
-    fetch("/api/blog", { cache: "no-store" })
+    fetch("/api/blog?view=public", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
@@ -81,9 +82,9 @@ export default function Blog() {
                   backgroundSize: "6px 6px",
                 }}
               />
-              <h2 className="relative z-10 text-xl sm:text-3xl font-bold tracking-tight text-neutral-900 dark:text-white bg-neutral-200 dark:bg-[#1a1a1a] px-6 sm:px-8 py-2 border border-neutral-300 dark:border-white/5 shadow-md transition-colors duration-300 rounded-xl">
+              <Link href="/blog" className="relative z-10 block text-xl sm:text-3xl font-bold tracking-tight text-neutral-900 dark:text-white bg-neutral-200 dark:bg-[#1a1a1a] px-6 sm:px-8 py-2 border border-neutral-300 dark:border-white/5 shadow-md transition-colors duration-300 rounded-xl">
                 {t.sectionTitle}
-              </h2>
+              </Link>
             </div>
           </div>
           <p className="text-xs sm:text-sm text-neutral-500">{t.emptyPosts}</p>
@@ -121,14 +122,14 @@ export default function Blog() {
                 backgroundSize: "6px 6px",
               }}
             />
-            <h2 className="relative z-10 text-xl sm:text-3xl font-bold tracking-tight text-neutral-900 dark:text-white bg-neutral-200 dark:bg-[#1a1a1a] px-6 sm:px-8 py-2 border border-neutral-300 dark:border-white/5 shadow-md transition-colors duration-300 rounded-xl">
+            <Link href="/blog" className="relative z-10 block text-xl sm:text-3xl font-bold tracking-tight text-neutral-900 dark:text-white bg-neutral-200 dark:bg-[#1a1a1a] px-6 sm:px-8 py-2 border border-neutral-300 dark:border-white/5 shadow-md transition-colors duration-300 rounded-xl">
               {t.sectionTitle}
-            </h2>
+            </Link>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
-          <div className="lg:col-span-5 bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col justify-between group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 cursor-pointer shadow-sm rounded-xl overflow-hidden">
+          <Link href="/blog" className="lg:col-span-5 bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col justify-between group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 cursor-pointer shadow-sm rounded-xl overflow-hidden">
             <div>
               <div className="w-full h-48 sm:h-64 overflow-hidden relative">
                 <img
@@ -174,7 +175,7 @@ export default function Blog() {
                 </div>
               </div>
             </div>
-          </div>
+          </Link>
 
           <div className="lg:col-span-7 flex flex-col justify-between gap-4 sm:gap-6">
             {subPosts.length === 0 ? (
@@ -195,8 +196,9 @@ export default function Blog() {
                 );
 
                 return (
-                  <div
+                  <Link
                     key={post.id}
+                    href="/blog"
                     className="bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col sm:flex-row group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 overflow-hidden cursor-pointer flex-1 shadow-sm rounded-xl"
                   >
                     <div className="sm:w-2/5 h-44 sm:h-auto overflow-hidden relative flex-shrink-0">
@@ -241,7 +243,7 @@ export default function Blog() {
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </Link>
                 );
               })
             )}

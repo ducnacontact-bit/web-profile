@@ -9,6 +9,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
 
 const translations = {
@@ -74,6 +75,11 @@ function getLocalizedDesc(
   return item.desc?.trim() ? item.desc : fallback;
 }
 
+function getNavHref(url: string): string {
+  if (url === "#blog" || url === "/#blog") return "/blog";
+  return url.startsWith("#") ? `/${url}` : url;
+}
+
 export default function Header() {
   const { lang: language, toggleLang: toggleLanguage } = useLanguage();
   const [scrolled, setScrolled] = useState(false);
@@ -119,12 +125,11 @@ export default function Header() {
     window.addEventListener("scroll", handleScroll);
 
     const root = document.documentElement;
-    if (!root.classList.contains("light")) {
+    const darkMode = !root.classList.contains("light");
+    if (darkMode) {
       root.classList.add("dark");
-      setIsDarkMode(true);
-    } else {
-      setIsDarkMode(false);
     }
+    const themeTimer = window.setTimeout(() => setIsDarkMode(darkMode), 0);
 
     fetchSettings();
     window.addEventListener("logoChanged", fetchSettings);
@@ -140,6 +145,7 @@ export default function Header() {
       .catch((err) => console.error("Lỗi tải menu navbar:", err));
 
     return () => {
+      window.clearTimeout(themeTimer);
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("logoChanged", fetchSettings);
     };
@@ -178,7 +184,7 @@ export default function Header() {
         }`}
       >
         <div className="mx-auto flex h-16 sm:h-20 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-10">
-          <a href="#home" className="flex items-center shrink-0 min-w-0">
+          <Link href="/#home" className="flex items-center shrink-0 min-w-0">
             <img
               src={isDarkMode ? logoConfig.logo_dark : logoConfig.logo_light}
               alt="Logo"
@@ -193,7 +199,7 @@ export default function Header() {
               }}
               className="object-contain transition-all duration-300"
             />
-          </a>
+          </Link>
 
           <div className="flex items-center gap-2 sm:gap-4 lg:gap-6 shrink-0">
             <nav className="hidden items-center gap-5 lg:gap-7 md:flex">
@@ -204,7 +210,7 @@ export default function Header() {
                 return (
                   <div key={item.id} className="relative group py-2">
                     <a
-                      href={item.url}
+                      href={getNavHref(item.url)}
                       className="flex items-center whitespace-nowrap text-xs lg:text-sm font-semibold text-neutral-900 hover:text-black dark:text-gray-300 dark:hover:text-white transition-colors duration-300"
                     >
                       <span>{itemTitle}</span>
@@ -225,7 +231,7 @@ export default function Header() {
                             {item.children?.map((child) => (
                               <a
                                 key={child.id}
-                                href={child.url}
+                                href={getNavHref(child.url)}
                                 className="group/item flex flex-col px-2.5 py-1.5 rounded-lg hover:bg-neutral-200/80 dark:hover:bg-white/5 transition-all duration-200"
                               >
                                 <span className="text-xs font-semibold text-neutral-900 dark:text-white group-hover/item:text-blue-600 dark:group-hover/item:text-blue-400 transition-colors line-clamp-1">
@@ -335,7 +341,7 @@ export default function Header() {
                       </button>
                     ) : (
                       <a
-                        href={item.url}
+                        href={getNavHref(item.url)}
                         onClick={() => setSidebarOpen(false)}
                         className="text-sm font-semibold text-neutral-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-500 transition-colors py-1 w-fit"
                       >
@@ -348,7 +354,7 @@ export default function Header() {
                         {item.children?.map((child) => (
                           <a
                             key={child.id}
-                            href={child.url}
+                            href={getNavHref(child.url)}
                             onClick={() => setSidebarOpen(false)}
                             className="flex flex-col p-2 rounded-lg bg-neutral-200/50 dark:bg-white/5 hover:bg-neutral-200 dark:hover:bg-white/10 transition-colors"
                           >

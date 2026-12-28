@@ -4,8 +4,25 @@ import { requireAdmin } from "../../../lib/admin-auth";
 import { translateFieldsViToEn } from "../../../lib/auto-translate";
 
 // GET: Lấy toàn bộ danh sách bài viết blog
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    if (new URL(request.url).searchParams.get("view") === "public") {
+      const posts = await db.blogPost.findMany({
+        where: { published: true },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          title: true,
+          titleEn: true,
+          excerpt: true,
+          excerptEn: true,
+          image: true,
+          createdAt: true,
+        },
+      });
+      return NextResponse.json(posts);
+    }
+
     const posts = await db.blogPost.findMany({
       orderBy: { createdAt: "desc" },
     });

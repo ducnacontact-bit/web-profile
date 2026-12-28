@@ -20,6 +20,41 @@ async function resolveTranslation(
   return previousEn;
 }
 
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  const postId = Number(id);
+  if (!Number.isSafeInteger(postId) || postId < 1) {
+    return NextResponse.json({ error: "ID không hợp lệ" }, { status: 400 });
+  }
+
+  try {
+    const post = await db.blogPost.findFirst({
+      where: { id: postId, published: true },
+      select: {
+        id: true,
+        title: true,
+        titleEn: true,
+        excerpt: true,
+        excerptEn: true,
+        content: true,
+        contentEn: true,
+        image: true,
+        createdAt: true,
+      },
+    });
+    if (!post) {
+      return NextResponse.json({ error: "Không tìm thấy bài viết" }, { status: 404 });
+    }
+    return NextResponse.json(post);
+  } catch (error) {
+    console.error("GET /api/blog/[id] error:", error);
+    return NextResponse.json({ error: "Không thể tải bài viết" }, { status: 500 });
+  }
+}
+
 // PUT: Cập nhật bài viết blog theo ID
 export async function PUT(
   request: Request,
