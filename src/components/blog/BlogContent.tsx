@@ -17,7 +17,7 @@ function safeUrl(raw: string, image = false): string | null {
 }
 
 function inline(text: string): ReactNode[] {
-  const pattern = /(!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+  const pattern = /(!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|~~[^~]+~~|\+\+[^+]+\+\+|==[^=]+==|`[^`]+`|\*[^*]+\*)/g;
   const result: ReactNode[] = [];
   let last = 0;
   let match: RegExpExecArray | null;
@@ -37,6 +37,12 @@ function inline(text: string): ReactNode[] {
       result.push(href ? <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="text-amber-700 underline underline-offset-2 dark:text-[#ffb400]">{parts?.[1]}</a> : token);
     } else if (token.startsWith("**")) {
       result.push(<strong key={key} className="font-semibold">{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith("~~")) {
+      result.push(<del key={key}>{token.slice(2, -2)}</del>);
+    } else if (token.startsWith("++")) {
+      result.push(<u key={key} className="underline-offset-2">{token.slice(2, -2)}</u>);
+    } else if (token.startsWith("==")) {
+      result.push(<mark key={key} className="rounded bg-amber-200 px-0.5 text-neutral-900 dark:bg-amber-500/50 dark:text-white">{token.slice(2, -2)}</mark>);
     } else if (token.startsWith("*")) {
       result.push(<em key={key}>{token.slice(1, -1)}</em>);
     } else {
@@ -47,6 +53,17 @@ function inline(text: string): ReactNode[] {
 
   if (last < text.length) result.push(text.slice(last));
   return result;
+}
+
+function tableCells(line: string): string[] {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+}
+
+function isTableStart(lines: string[], index: number): boolean {
+  if (index + 1 >= lines.length || !lines[index].trim().startsWith("|")) return false;
+  const headers = tableCells(lines[index]);
+  const separators = tableCells(lines[index + 1]);
+  return headers.length > 1 && headers.length === separators.length && separators.every((cell) => /^:?-{3,}:?$/.test(cell));
 }
 
 export default function BlogContent({ content }: { content: string }) {
@@ -70,6 +87,24 @@ export default function BlogContent({ content }: { content: string }) {
       }
       if (index < lines.length) index++;
       blocks.push(<pre key={blocks.length} className="my-6 overflow-x-auto rounded-xl bg-neutral-900 p-5 text-sm leading-6 text-neutral-100"><code data-language={language}>{code.join("\n")}</code></pre>);
+      continue;
+    }
+
+    if (isTableStart(lines, index)) {
+      const headers = tableCells(lines[index]);
+      index += 2;
+      const rows: string[][] = [];
+      while (index < lines.length && lines[index].trim().startsWith("|")) {
+        rows.push(tableCells(lines[index++]));
+      }
+      blocks.push(
+        <div key={blocks.length} className="my-6 overflow-x-auto rounded-lg border border-neutral-300 dark:border-neutral-700">
+          <table className="w-full min-w-[400px] border-collapse text-left text-sm">
+            <thead className="bg-neutral-200 dark:bg-neutral-800"><tr>{headers.map((cell, cellIndex) => <th key={cellIndex} scope="col" className="border-b border-neutral-300 px-4 py-3 font-semibold dark:border-neutral-700">{inline(cell)}</th>)}</tr></thead>
+            <tbody>{rows.map((row, rowIndex) => <tr key={rowIndex} className="border-t border-neutral-200 dark:border-neutral-800">{headers.map((_, cellIndex) => <td key={cellIndex} className="px-4 py-3 align-top">{inline(row[cellIndex] || "")}</td>)}</tr>)}</tbody>
+          </table>
+        </div>,
+      );
       continue;
     }
 
@@ -113,7 +148,7 @@ export default function BlogContent({ content }: { content: string }) {
     }
 
     const paragraph: string[] = [];
-    while (index < lines.length && lines[index].trim() && !/^(#{1,3}\s|```|>\s?|[-*]\s|\d+\.\s|---+$)/.test(lines[index].trim())) {
+    while (index < lines.length && lines[index].trim() && !isTableStart(lines, index) && !/^(#{1,3}\s|```|>\s?|[-*]\s|\d+\.\s|---+$)/.test(lines[index].trim())) {
       paragraph.push(lines[index++].trim());
     }
     if (paragraph.length) {

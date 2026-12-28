@@ -278,15 +278,23 @@ export default function BlogsTab() {
   }
 
   const tools = [
-    { label: "H2", title: "Tiêu đề phụ", before: "\n## ", after: "\n", placeholder: "Tiêu đề phụ" },
-    { label: "H3", title: "Tiêu đề nhỏ", before: "\n### ", after: "\n", placeholder: "Tiêu đề nhỏ" },
+    { label: "H2", title: "Tiêu đề H2", before: "\n# ", after: "\n", placeholder: "Tiêu đề H2" },
+    { label: "H3", title: "Tiêu đề H3", before: "\n## ", after: "\n", placeholder: "Tiêu đề H3" },
+    { label: "H4", title: "Tiêu đề H4", before: "\n### ", after: "\n", placeholder: "Tiêu đề H4" },
     { label: "B", title: "Chữ đậm", before: "**", after: "**", placeholder: "Chữ đậm" },
     { label: "I", title: "Chữ nghiêng", before: "*", after: "*", placeholder: "Chữ nghiêng" },
-    { label: "•", title: "Danh sách", before: "\n- ", after: "\n", placeholder: "Mục trong danh sách" },
+    { label: "U", title: "Gạch chân", before: "++", after: "++", placeholder: "Chữ gạch chân" },
+    { label: "S", title: "Gạch ngang chữ", before: "~~", after: "~~", placeholder: "Chữ gạch ngang" },
+    { label: "Tô sáng", title: "Tô sáng chữ", before: "==", after: "==", placeholder: "Chữ tô sáng" },
+    { label: "•", title: "Danh sách dấu chấm", before: "\n- ", after: "\n", placeholder: "Mục trong danh sách" },
+    { label: "1.", title: "Danh sách đánh số", before: "\n1. ", after: "\n", placeholder: "Mục trong danh sách" },
     { label: "❝", title: "Trích dẫn", before: "\n> ", after: "\n", placeholder: "Trích dẫn" },
     { label: "🔗", title: "Liên kết", before: "[", after: "](https://example.com)", placeholder: "Tên liên kết" },
     { label: "Ảnh", title: "Ảnh trong bài", before: "\n![", after: "](https://example.com/image.jpg)\n", placeholder: "Mô tả ảnh" },
+    { label: "Mã", title: "Mã trong dòng", before: "`", after: "`", placeholder: "Đoạn mã" },
     { label: "</>", title: "Khối mã", before: "\n```\n", after: "\n```\n", placeholder: "Dán mã tại đây" },
+    { label: "Bảng", title: "Bảng hai cột", before: "\n\n| Cột 1 | Cột 2 |\n| --- | --- |\n| ", after: " |\n\n", placeholder: "Giá trị 1 | Giá trị 2" },
+    { label: "—", title: "Đường phân cách", before: "\n\n---\n\n", after: "", placeholder: "" },
   ];
 
   return (
@@ -346,7 +354,7 @@ export default function BlogsTab() {
           <div className="space-y-2">
             <label htmlFor="blog-content" className="block text-xs font-medium text-neutral-300">Nội dung bài viết</label>
             <div className="flex flex-wrap gap-1.5 rounded-t-lg border border-b-0 border-neutral-700 bg-neutral-900 p-2">
-              {tools.map((tool) => <button key={tool.title} type="button" title={tool.title} onClick={() => insertMarkdown(tool.before, tool.after, tool.placeholder)} className="rounded px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-neutral-700">{tool.label}</button>)}
+              {tools.map((tool) => <button key={tool.title} type="button" title={tool.title} aria-label={tool.title} onClick={() => insertMarkdown(tool.before, tool.after, tool.placeholder)} className="rounded border border-transparent px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:border-neutral-600 hover:bg-neutral-700">{tool.label}</button>)}
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
               <textarea id="blog-content" ref={editorRef} value={form.content} onChange={(event) => update("content", event.target.value)} rows={20} className={`${inputClass} min-h-[420px] resize-y rounded-t-none font-mono text-xs leading-6`} placeholder="Viết nội dung tại đây. Dùng thanh công cụ để thêm tiêu đề, danh sách, liên kết, ảnh..." />
