@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "../../../lib/db";
 import { requireAdmin } from "../../../lib/admin-auth";
 import { translateFieldsViToEn } from "../../../lib/auto-translate";
+import { hasBlogContent, sanitizeBlogContent } from "../../../lib/blog-html";
 
 // GET: Lấy toàn bộ danh sách bài viết blog
 export async function GET(request: Request) {
@@ -51,10 +52,10 @@ export async function POST(request: Request) {
     const title = String(body.title ?? "").trim();
     const excerpt = String(body.excerpt ?? "").trim();
     const image = String(body.image ?? "").trim();
-    const content = String(body.content ?? "").trim();
+    const content = sanitizeBlogContent(String(body.content ?? "").trim());
     const published = body.published !== false;
 
-    if (!title || (published && (!excerpt || !image || !content))) {
+    if (!title || (published && (!excerpt || !image || !hasBlogContent(content)))) {
       return NextResponse.json(
         { error: "Cần có tiêu đề; để đăng bài, hãy thêm mô tả, ảnh bìa và nội dung." },
         { status: 400 },
@@ -74,7 +75,7 @@ export async function POST(request: Request) {
         excerptEn: String(body.excerptEn ?? "").trim() || translated.excerptEn,
         image,
         content,
-        contentEn: String(body.contentEn ?? "").trim() || null,
+        contentEn: sanitizeBlogContent(String(body.contentEn ?? "").trim()) || null,
         published,
       },
     });

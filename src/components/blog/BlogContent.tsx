@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { getBlogHtml, isHtmlBlogContent, sanitizeBlogHtml } from "@/lib/blog-html";
 
 function safeUrl(raw: string, image = false): string | null {
   const url = raw.trim();
@@ -67,6 +68,10 @@ function isTableStart(lines: string[], index: number): boolean {
 }
 
 export default function BlogContent({ content }: { content: string }) {
+  if (isHtmlBlogContent(content)) {
+    return <div className="blog-rich-content break-words text-sm text-neutral-800 dark:text-neutral-200 sm:text-base" dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(getBlogHtml(content)) }} />;
+  }
+
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let index = 0;

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Edit3, ExternalLink, Plus, Save, Trash2, Upload } from "lucide-react";
 import BlogContent from "@/components/blog/BlogContent";
+import RichBlogEditor from "@/components/blog/RichBlogEditor";
+import { hasBlogContent } from "@/lib/blog-html";
 
 interface BlogPostItem {
   id: number;
@@ -98,7 +100,6 @@ export default function BlogsTab() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const editorRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
   const fetchPosts = useCallback(async () => {
@@ -156,20 +157,6 @@ export default function BlogsTab() {
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function insertMarkdown(before: string, after = "", placeholder = "Nội dung") {
-    const textarea = editorRef.current;
-    if (!textarea) return;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selected = form.content.slice(start, end) || placeholder;
-    const inserted = `${before}${selected}${after}`;
-    update("content", form.content.slice(0, start) + inserted + form.content.slice(end));
-    requestAnimationFrame(() => {
-      textarea.focus();
-      textarea.setSelectionRange(start + before.length, start + before.length + selected.length);
-    });
-  }
-
   async function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -196,7 +183,7 @@ export default function BlogsTab() {
       setError("Vui lòng nhập tiêu đề.");
       return;
     }
-    if (publish && (!form.excerpt.trim() || !form.image.trim() || !form.content.trim())) {
+    if (publish && (!form.excerpt.trim() || !form.image.trim() || !hasBlogContent(form.content))) {
       setError("Để đăng bài, hãy nhập mô tả, ảnh bìa và nội dung.");
       return;
     }
@@ -239,7 +226,7 @@ export default function BlogsTab() {
   async function publishDraft(post: BlogPostItem) {
     setError("");
     setNotice("");
-    if (!post.title.trim() || !post.excerpt.trim() || !post.image.trim() || !post.content?.trim()) {
+    if (!post.title.trim() || !post.excerpt.trim() || !post.image.trim() || !hasBlogContent(post.content || "")) {
       startEdit(post);
       setError("Bài nháp cần có tiêu đề, mô tả, ảnh bìa và nội dung trước khi xuất bản.");
       return;
@@ -276,26 +263,6 @@ export default function BlogsTab() {
       setError(caught instanceof Error ? caught.message : "Không thể xóa bài viết.");
     }
   }
-
-  const tools = [
-    { label: "H2", title: "Tiêu đề H2", before: "\n# ", after: "\n", placeholder: "Tiêu đề H2" },
-    { label: "H3", title: "Tiêu đề H3", before: "\n## ", after: "\n", placeholder: "Tiêu đề H3" },
-    { label: "H4", title: "Tiêu đề H4", before: "\n### ", after: "\n", placeholder: "Tiêu đề H4" },
-    { label: "B", title: "Chữ đậm", before: "**", after: "**", placeholder: "Chữ đậm" },
-    { label: "I", title: "Chữ nghiêng", before: "*", after: "*", placeholder: "Chữ nghiêng" },
-    { label: "U", title: "Gạch chân", before: "++", after: "++", placeholder: "Chữ gạch chân" },
-    { label: "S", title: "Gạch ngang chữ", before: "~~", after: "~~", placeholder: "Chữ gạch ngang" },
-    { label: "Tô sáng", title: "Tô sáng chữ", before: "==", after: "==", placeholder: "Chữ tô sáng" },
-    { label: "•", title: "Danh sách dấu chấm", before: "\n- ", after: "\n", placeholder: "Mục trong danh sách" },
-    { label: "1.", title: "Danh sách đánh số", before: "\n1. ", after: "\n", placeholder: "Mục trong danh sách" },
-    { label: "❝", title: "Trích dẫn", before: "\n> ", after: "\n", placeholder: "Trích dẫn" },
-    { label: "🔗", title: "Liên kết", before: "[", after: "](https://example.com)", placeholder: "Tên liên kết" },
-    { label: "Ảnh", title: "Ảnh trong bài", before: "\n![", after: "](https://example.com/image.jpg)\n", placeholder: "Mô tả ảnh" },
-    { label: "Mã", title: "Mã trong dòng", before: "`", after: "`", placeholder: "Đoạn mã" },
-    { label: "</>", title: "Khối mã", before: "\n```\n", after: "\n```\n", placeholder: "Dán mã tại đây" },
-    { label: "Bảng", title: "Bảng hai cột", before: "\n\n| Cột 1 | Cột 2 |\n| --- | --- |\n| ", after: " |\n\n", placeholder: "Giá trị 1 | Giá trị 2" },
-    { label: "—", title: "Đường phân cách", before: "\n\n---\n\n", after: "", placeholder: "" },
-  ];
 
   return (
     <div className="space-y-6 text-neutral-100">
@@ -352,18 +319,14 @@ export default function BlogsTab() {
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="blog-content" className="block text-xs font-medium text-neutral-300">Nội dung bài viết</label>
-            <div className="flex flex-wrap gap-1.5 rounded-t-lg border border-b-0 border-neutral-700 bg-neutral-900 p-2">
-              {tools.map((tool) => <button key={tool.title} type="button" title={tool.title} aria-label={tool.title} onClick={() => insertMarkdown(tool.before, tool.after, tool.placeholder)} className="rounded border border-transparent px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:border-neutral-600 hover:bg-neutral-700">{tool.label}</button>)}
-            </div>
-            <div className="grid gap-4 lg:grid-cols-2">
-              <textarea id="blog-content" ref={editorRef} value={form.content} onChange={(event) => update("content", event.target.value)} rows={20} className={`${inputClass} min-h-[420px] resize-y rounded-t-none font-mono text-xs leading-6`} placeholder="Viết nội dung tại đây. Dùng thanh công cụ để thêm tiêu đề, danh sách, liên kết, ảnh..." />
-              <div className="min-h-[420px] overflow-y-auto rounded-lg border border-neutral-700 bg-neutral-100 p-5 text-neutral-900 dark:bg-[#1a1a1a] dark:text-white">
+            <p className="block text-xs font-medium text-neutral-300">Nội dung bài viết</p>
+            <RichBlogEditor value={form.content} onChange={(value) => update("content", value)} preview={
+              <>
                 <p className="mb-4 border-b border-neutral-300 pb-2 text-xs font-semibold uppercase tracking-widest text-neutral-500 dark:border-neutral-700">Xem trước bài viết</p>
                 {form.content.trim() ? <BlogContent content={form.content} /> : <p className="text-xs text-neutral-500">Nội dung sẽ hiện ở đây khi bạn viết.</p>}
-              </div>
-            </div>
-            <p className="text-xs text-neutral-500">Dùng dòng trống để tách đoạn. Bài viết được hiển thị đúng định dạng tại /blog.</p>
+              </>
+            } />
+            <p className="text-xs text-neutral-500">Soạn trực quan, dán HTML hoặc bấm “Mã HTML” để xem và sửa mã. Bài viết cũ dùng Markdown vẫn mở được.</p>
           </div>
 
           <details className="rounded-lg border border-neutral-800 p-4">

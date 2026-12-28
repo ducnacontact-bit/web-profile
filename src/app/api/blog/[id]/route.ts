@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "../../../../lib/db";
 import { requireAdmin } from "../../../../lib/admin-auth";
 import { translateViToEn } from "../../../../lib/auto-translate";
+import { hasBlogContent, sanitizeBlogContent } from "../../../../lib/blog-html";
 
 async function resolveTranslation(
   currentValue: string,
@@ -88,15 +89,16 @@ export async function PUT(
     const title = String(body.title ?? existingPost.title).trim();
     const excerpt = String(body.excerpt ?? existingPost.excerpt).trim();
     const image = String(body.image ?? existingPost.image).trim();
-    const content =
+    const content = sanitizeBlogContent(
       body.content !== undefined
         ? String(body.content ?? "").trim()
-        : (existingPost.content ?? "");
+        : (existingPost.content ?? ""),
+    );
     const published = typeof body.published === "boolean"
       ? body.published
       : existingPost.published;
 
-    if (!title || (published && (!excerpt || !image || !content.trim()))) {
+    if (!title || (published && (!excerpt || !image || !hasBlogContent(content)))) {
       return NextResponse.json(
         { error: "Cần có tiêu đề; để đăng bài, hãy thêm mô tả, ảnh bìa và nội dung." },
         { status: 400 },
@@ -113,9 +115,9 @@ export async function PUT(
       existingPost.excerpt,
       existingPost.excerptEn,
     );
-    const contentEn = body.contentEn !== undefined
-      ? String(body.contentEn ?? "").trim() || null
-      : existingPost.contentEn;
+    const contentEn = sanitizeBlogContent(body.contentEn !== undefined
+      ? String(body.contentEn ?? "").trim()
+      : existingPost.contentEn || "") || null;
 
     const updatedPost = await db.blogPost.update({
       where: { id },
