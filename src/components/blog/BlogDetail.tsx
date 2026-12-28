@@ -33,7 +33,7 @@ export default function BlogDetail({ post }: { post: BlogPost }) {
             <time dateTime={post.createdAt} className="mt-10 block text-xs text-neutral-500">
               {new Date(post.createdAt).toLocaleDateString(lang === "VI" ? "vi-VN" : "en-US")}
             </time>
-            <h1 className="mt-3 text-3xl font-bold leading-tight sm:text-5xl">{title}</h1>
+            <h2 className="mt-3 text-3xl font-bold leading-tight sm:text-5xl">{title}</h2>
             <p className="mt-5 text-base leading-7 text-neutral-600 dark:text-neutral-400">{excerpt}</p>
             <div className="mt-9 aspect-[16/9] overflow-hidden rounded-2xl bg-neutral-200 dark:bg-neutral-800">
               <img src={post.image} alt={title} className="h-full w-full object-cover" />
