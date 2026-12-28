@@ -31,6 +31,16 @@ export async function GET(request: Request) {
 
     const posts = await db.blogPost.findMany({
       orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        titleEn: true,
+        excerpt: true,
+        excerptEn: true,
+        image: true,
+        published: true,
+        createdAt: true,
+      },
     });
     return NextResponse.json(posts, { status: 200 });
   } catch (error) {

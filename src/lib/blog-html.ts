@@ -22,7 +22,7 @@ export function sanitizeBlogHtml(html: string): string {
       ...sanitizeHtml.defaults.allowedAttributes,
       "*": ["style", "align", "title"],
       a: ["href", "name", "target", "rel", "title", "style"],
-      img: ["src", "alt", "title", "width", "height", "loading", "style"],
+      img: ["src", "alt", "title", "width", "height", "loading", "style", "data-image-name"],
       th: ["colspan", "rowspan", "scope", "style"],
       td: ["colspan", "rowspan", "style"],
       font: ["color", "face", "size", "style"],
@@ -79,4 +79,45 @@ export function hasBlogContent(content: string): boolean {
   const html = sanitizeBlogHtml(getBlogHtml(content));
   const plain = sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} }).replace(/&nbsp;|&#160;/gi, "").trim();
   return Boolean(plain || /<img\b[^>]*src=/i.test(html));
+}
+
+export function slugifyBlogImageName(name: string): string {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "anh-bai-viet";
+}
+
+const dataImagePattern = /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/i;
+
+function imageAttribute(tag: string, name: string): string {
+  for (const match of tag.matchAll(/\s([a-z][a-z0-9-]*)="([^"]*)"/gi)) {
+    if (match[1].toLowerCase() === name) return match[2];
+  }
+  return "";
+}
+
+export function getInlineBlogImages(content: string): { dataUrl: string; name: string; slug: string }[] {
+  if (!isHtmlBlogContent(content)) return [];
+  const html = sanitizeBlogHtml(getBlogHtml(content));
+  const images: { dataUrl: string; name: string; slug: string }[] = [];
+  for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
+    const dataUrl = imageAttribute(match[0], "src");
+    if (!dataImagePattern.test(dataUrl)) continue;
+    const name = imageAttribute(match[0], "data-image-name") || imageAttribute(match[0], "alt") || "Ảnh bài viết";
+    images.push({ dataUrl, name, slug: slugifyBlogImageName(name) });
+  }
+  return images;
+}
+
+export function rewriteInlineBlogImages(content: string | null, postId: number, language: "vi" | "en"): string | null {
+  if (!content || !isHtmlBlogContent(content)) return content;
+  const html = sanitizeBlogHtml(getBlogHtml(content));
+  let index = 0;
+  const rewritten = html.replace(/<img\b[^>]*>/gi, (tag) => {
+    const dataUrl = imageAttribute(tag, "src");
+    if (!dataImagePattern.test(dataUrl)) return tag;
+    const name = imageAttribute(tag, "data-image-name") || imageAttribute(tag, "alt") || "Ảnh bài viết";
+    const url = `/api/blog/content-image/${postId}/${language}/${index++}/${slugifyBlogImageName(name)}.webp`;
+    return tag.replace(/\bsrc="[^"]*"/i, `src="${url}"`);
+  });
+  return BLOG_HTML_PREFIX + rewritten;
 }

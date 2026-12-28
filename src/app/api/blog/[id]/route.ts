@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "../../../../lib/db";
 import { requireAdmin } from "../../../../lib/admin-auth";
 import { translateViToEn } from "../../../../lib/auto-translate";
-import { hasBlogContent, sanitizeBlogContent } from "../../../../lib/blog-html";
+import { hasBlogContent, rewriteInlineBlogImages, sanitizeBlogContent } from "../../../../lib/blog-html";
 
 async function resolveTranslation(
   currentValue: string,
@@ -32,6 +32,13 @@ export async function GET(
   }
 
   try {
+    if (new URL(request.url).searchParams.get("view") === "admin") {
+      const authError = await requireAdmin();
+      if (authError) return authError;
+      const post = await db.blogPost.findUnique({ where: { id: postId } });
+      return post ? NextResponse.json(post) : NextResponse.json({ error: "Không tìm thấy bài viết" }, { status: 404 });
+    }
+
     const post = await db.blogPost.findFirst({
       where: { id: postId, published: true },
       select: {
@@ -50,6 +57,8 @@ export async function GET(
     }
     return NextResponse.json({
       ...post,
+      content: rewriteInlineBlogImages(post.content, post.id, "vi"),
+      contentEn: rewriteInlineBlogImages(post.contentEn, post.id, "en"),
       image: `/api/blog/image/${post.id}`,
     });
   } catch (error) {

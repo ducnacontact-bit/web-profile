@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { db } from "@/lib/db";
+import { rewriteInlineBlogImages } from "@/lib/blog-html";
 
 export const getPublishedPosts = cache(async () => {
   const posts = await db.blogPost.findMany({
@@ -42,6 +43,8 @@ export const getPublishedPost = cache(async (id: number) => {
 
   return post && {
     ...post,
+    content: rewriteInlineBlogImages(post.content, post.id, "vi"),
+    contentEn: rewriteInlineBlogImages(post.contentEn, post.id, "en"),
     image: `/api/blog/image/${post.id}`,
     createdAt: post.createdAt.toISOString(),
     updatedAt: post.updatedAt.toISOString(),

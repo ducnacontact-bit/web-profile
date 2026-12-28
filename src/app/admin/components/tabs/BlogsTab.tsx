@@ -14,10 +14,13 @@ interface BlogPostItem {
   excerpt: string;
   excerptEn: string | null;
   image: string;
-  content: string | null;
-  contentEn: string | null;
   published: boolean;
   createdAt: string;
+}
+
+interface BlogPostDetail extends BlogPostItem {
+  content: string | null;
+  contentEn: string | null;
 }
 
 interface BlogForm {
@@ -91,6 +94,13 @@ async function getPosts(): Promise<BlogPostItem[]> {
   return result;
 }
 
+async function getPostForEdit(id: number): Promise<BlogPostDetail> {
+  const response = await fetch(`/api/blog/${id}?view=admin`, { cache: "no-store" });
+  const result = await readApiJson(response);
+  if (!response.ok) throw new Error(result.error || "Không thể mở bài viết.");
+  return result as BlogPostDetail;
+}
+
 export default function BlogsTab() {
   const [posts, setPosts] = useState<BlogPostItem[]>([]);
   const [form, setForm] = useState<BlogForm>(emptyForm);
@@ -98,9 +108,12 @@ export default function BlogsTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [inlineImagePending, setInlineImagePending] = useState(false);
+  const [openingPost, setOpeningPost] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const formRef = useRef<HTMLDivElement>(null);
+  const editRequestRef = useRef(0);
 
   const fetchPosts = useCallback(async () => {
     try {
@@ -133,6 +146,8 @@ export default function BlogsTab() {
   }
 
   function startNew() {
+    editRequestRef.current++;
+    setOpeningPost(false);
     setEditingId(null);
     setForm(emptyForm);
     setError("");
@@ -140,21 +155,31 @@ export default function BlogsTab() {
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function startEdit(post: BlogPostItem) {
-    setEditingId(post.id);
-    setForm({
-      title: post.title,
-      titleEn: post.titleEn || "",
-      excerpt: post.excerpt,
-      excerptEn: post.excerptEn || "",
-      image: post.image,
-      content: post.content || "",
-      contentEn: post.contentEn || "",
-      published: post.published,
-    });
+  async function startEdit(post: BlogPostItem) {
+    const requestId = ++editRequestRef.current;
+    setOpeningPost(true);
     setError("");
     setNotice("");
-    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    try {
+      const detail = await getPostForEdit(post.id);
+      if (requestId !== editRequestRef.current) return;
+      setEditingId(detail.id);
+      setForm({
+        title: detail.title,
+        titleEn: detail.titleEn || "",
+        excerpt: detail.excerpt,
+        excerptEn: detail.excerptEn || "",
+        image: detail.image,
+        content: detail.content || "",
+        contentEn: detail.contentEn || "",
+        published: detail.published,
+      });
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (caught) {
+      if (requestId === editRequestRef.current) setError(caught instanceof Error ? caught.message : "Không thể mở bài viết.");
+    } finally {
+      if (requestId === editRequestRef.current) setOpeningPost(false);
+    }
   }
 
   async function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
@@ -179,6 +204,10 @@ export default function BlogsTab() {
   async function savePost(publish: boolean) {
     setError("");
     setNotice("");
+    if (openingPost) {
+      setError("Hãy đợi bài viết mở xong trước khi lưu.");
+      return;
+    }
     if (!form.title.trim()) {
       setError("Vui lòng nhập tiêu đề.");
       return;
@@ -187,8 +216,8 @@ export default function BlogsTab() {
       setError("Để đăng bài, hãy nhập mô tả, ảnh bìa và nội dung.");
       return;
     }
-    if (uploading) {
-      setError("Vui lòng đợi ảnh tải xong trước khi lưu.");
+    if (uploading || inlineImagePending) {
+      setError("Hãy đợi ảnh xử lý xong và bấm Chèn ảnh trước khi lưu bài.");
       return;
     }
 
@@ -226,8 +255,8 @@ export default function BlogsTab() {
   async function publishDraft(post: BlogPostItem) {
     setError("");
     setNotice("");
-    if (!post.title.trim() || !post.excerpt.trim() || !post.image.trim() || !hasBlogContent(post.content || "")) {
-      startEdit(post);
+    if (!post.title.trim() || !post.excerpt.trim() || !post.image.trim()) {
+      await startEdit(post);
       setError("Bài nháp cần có tiêu đề, mô tả, ảnh bìa và nội dung trước khi xuất bản.");
       return;
     }
@@ -282,7 +311,7 @@ export default function BlogsTab() {
       <div ref={formRef} className="rounded-2xl border border-neutral-800 bg-[#121215] p-4 sm:p-6">
         <form onSubmit={(event) => { event.preventDefault(); void savePost(true); }} className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-base font-semibold">{editingId ? `Chỉnh sửa bài viết #${editingId}` : "Viết bài mới"}</h3>
+            <h3 className="text-base font-semibold">{openingPost ? "Đang mở bài viết..." : editingId ? `Chỉnh sửa bài viết #${editingId}` : "Viết bài mới"}</h3>
             <span className="text-xs text-neutral-400">{editingId ? (form.published ? "Đã xuất bản" : "Bản nháp") : "Bài viết mới"}</span>
           </div>
 
@@ -320,13 +349,13 @@ export default function BlogsTab() {
 
           <div className="space-y-2">
             <p className="block text-xs font-medium text-neutral-300">Nội dung bài viết</p>
-            <RichBlogEditor value={form.content} onChange={(value) => update("content", value)} preview={
+            <RichBlogEditor key={editingId ?? "new"} value={form.content} onChange={(value) => update("content", value)} onImagePendingChange={setInlineImagePending} preview={
               <>
                 <p className="mb-4 border-b border-neutral-300 pb-2 text-xs font-semibold uppercase tracking-widest text-neutral-500 dark:border-neutral-700">Xem trước bài viết</p>
                 {form.content.trim() ? <BlogContent content={form.content} /> : <p className="text-xs text-neutral-500">Nội dung sẽ hiện ở đây khi bạn viết.</p>}
               </>
             } />
-            <p className="text-xs text-neutral-500">Soạn trực quan, dán HTML hoặc bấm “Mã HTML” để xem và sửa mã. Bài viết cũ dùng Markdown vẫn mở được.</p>
+            <p className="text-xs text-neutral-500">Chọn “Tải ảnh lên”, nhập tên mô tả rồi bấm “Chèn ảnh” trước khi lưu. Bạn cũng có thể dán HTML hoặc bấm “Mã HTML” để xem và sửa mã.</p>
           </div>
 
           <details className="rounded-lg border border-neutral-800 p-4">
@@ -342,10 +371,10 @@ export default function BlogsTab() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-800 pt-4">
             <span className="text-xs text-neutral-500">Chọn cách lưu bài viết.</span>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void savePost(false)} disabled={saving || uploading} className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 px-5 py-2.5 text-xs font-bold text-neutral-200 hover:bg-neutral-800 disabled:opacity-50">
+              <button type="button" onClick={() => void savePost(false)} disabled={saving || uploading || inlineImagePending || openingPost} className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 px-5 py-2.5 text-xs font-bold text-neutral-200 hover:bg-neutral-800 disabled:opacity-50">
                 <Save size={15} /> Lưu bản nháp
               </button>
-              <button type="submit" disabled={saving || uploading} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-neutral-200 disabled:opacity-50">
+              <button type="submit" disabled={saving || uploading || inlineImagePending || openingPost} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-neutral-200 disabled:opacity-50">
                 <Save size={15} /> {saving ? "Đang lưu..." : "Lưu và xuất bản"}
               </button>
             </div>
@@ -370,7 +399,7 @@ export default function BlogsTab() {
                 <div className="flex items-center gap-2">
                   {post.published && <Link href={`/blog/${post.id}`} target="_blank" title="Xem bài viết" className="rounded-lg p-2 text-neutral-300 hover:bg-neutral-800"><ExternalLink size={16} /></Link>}
                   {!post.published && <button type="button" onClick={() => void publishDraft(post)} disabled={saving} className="rounded-lg border border-emerald-800 px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-950/40 disabled:opacity-50">Xuất bản</button>}
-                  <button type="button" onClick={() => startEdit(post)} title="Chỉnh sửa" className="rounded-lg p-2 text-sky-400 hover:bg-neutral-800"><Edit3 size={16} /></button>
+                  <button type="button" onClick={() => void startEdit(post)} disabled={openingPost} title="Chỉnh sửa" className="rounded-lg p-2 text-sky-400 hover:bg-neutral-800 disabled:opacity-50"><Edit3 size={16} /></button>
                   <button type="button" onClick={() => void deletePost(post.id)} title="Xóa" className="rounded-lg p-2 text-rose-400 hover:bg-neutral-800"><Trash2 size={16} /></button>
                 </div>
               </div>
