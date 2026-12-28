@@ -77,7 +77,15 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json(newPost, { status: 201 });
+    return NextResponse.json(
+      {
+        id: newPost.id,
+        titleEn: newPost.titleEn,
+        excerptEn: newPost.excerptEn,
+        published: newPost.published,
+      },
+      { status: 201 },
+    );
   } catch (error) {
     console.error("Lỗi tạo blog:", error);
     return NextResponse.json(

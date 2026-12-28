@@ -42,10 +42,49 @@ const emptyForm: BlogForm = {
 
 const inputClass = "w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-sm text-white outline-none focus:border-neutral-400";
 
+async function readApiJson(response: Response) {
+  if (!response.headers.get("content-type")?.includes("json")) {
+    if (response.status === 413) {
+      throw new Error("Ảnh hoặc nội dung quá lớn để gửi lên máy chủ. Hãy chọn ảnh nhỏ hơn.");
+    }
+    throw new Error(`Máy chủ trả về trang lỗi thay vì JSON (HTTP ${response.status}). Vui lòng tải lại trang rồi thử lại.`);
+  }
+  return response.json();
+}
+
+async function compressCover(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1400 / bitmap.width, 1400 / bitmap.height);
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Không thể xử lý ảnh trên trình duyệt này.");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, "image/webp", 0.75);
+    });
+    if (!blob || blob.size > 2 * 1024 * 1024) {
+      throw new Error("Ảnh vẫn quá lớn sau khi nén. Hãy dùng ảnh nhỏ hơn hoặc dán URL ảnh.");
+    }
+
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Không thể đọc ảnh đã nén."));
+      reader.readAsDataURL(blob);
+    });
+  } finally {
+    bitmap.close();
+  }
+}
+
 async function getPosts(): Promise<BlogPostItem[]> {
   const response = await fetch("/api/blog", { cache: "no-store" });
   if (!response.ok) throw new Error("Không thể tải danh sách bài viết.");
-  const result = await response.json();
+  const result = await readApiJson(response);
   if (!Array.isArray(result)) throw new Error("Dữ liệu bài viết không hợp lệ.");
   return result;
 }
@@ -56,6 +95,7 @@ export default function BlogsTab() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const editorRef = useRef<HTMLTextAreaElement>(null);
@@ -130,17 +170,23 @@ export default function BlogsTab() {
     });
   }
 
-  function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
+  async function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       setError("Vui lòng chọn tệp ảnh.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => update("image", String(reader.result || ""));
-    reader.onerror = () => setError("Không thể đọc tệp ảnh.");
-    reader.readAsDataURL(file);
+    setUploading(true);
+    setError("");
+    try {
+      update("image", await compressCover(file));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Không thể xử lý ảnh.");
+    } finally {
+      setUploading(false);
+      event.target.value = "";
+    }
   }
 
   async function savePost(event: React.FormEvent<HTMLFormElement>) {
@@ -155,15 +201,25 @@ export default function BlogsTab() {
       setError("Để đăng bài, hãy nhập mô tả, ảnh bìa và nội dung.");
       return;
     }
+    if (uploading) {
+      setError("Vui lòng đợi ảnh tải xong trước khi lưu.");
+      return;
+    }
+
+    const payload = JSON.stringify(form);
+    if (new Blob([payload]).size > 3.5 * 1024 * 1024) {
+      setError("Bài viết vượt giới hạn gửi lên máy chủ. Hãy giảm dung lượng ảnh hoặc dùng URL ảnh.");
+      return;
+    }
 
     setSaving(true);
     try {
       const response = await fetch(editingId ? `/api/blog/${editingId}` : "/api/blog", {
         method: editingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: payload,
       });
-      const result = await response.json();
+      const result = await readApiJson(response);
       if (!response.ok) throw new Error(result.error || "Không thể lưu bài viết.");
       setEditingId(result.id);
       setForm((previous) => ({
@@ -245,7 +301,7 @@ export default function BlogsTab() {
               <label htmlFor="blog-cover" className="block text-xs font-medium text-neutral-300">Ảnh bìa</label>
               <input id="blog-cover" value={form.image.startsWith("data:") ? "" : form.image} onChange={(event) => update("image", event.target.value)} className={inputClass} placeholder={form.image.startsWith("data:") ? "Đã tải ảnh từ máy lên" : "Dán URL ảnh hoặc tải ảnh lên"} />
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-neutral-700 px-3 py-2 text-xs hover:bg-neutral-800">
-                <Upload size={14} /> Chọn ảnh từ máy
+                <Upload size={14} /> {uploading ? "Đang nén ảnh..." : "Chọn ảnh từ máy"}
                 <input type="file" accept="image/*" onChange={handleImageUpload} className="sr-only" />
               </label>
               {form.image && <button type="button" onClick={() => update("image", "")} className="ml-3 text-xs text-neutral-400 hover:text-white">Xóa ảnh</button>}
@@ -282,7 +338,7 @@ export default function BlogsTab() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-800 pt-4">
             <span className="text-xs text-neutral-500">{form.published ? "Bài viết sẽ hiển thị công khai." : "Bản nháp chỉ hiển thị trong admin."}</span>
-            <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-neutral-200 disabled:opacity-50">
+            <button type="submit" disabled={saving || uploading} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-neutral-200 disabled:opacity-50">
               <Save size={15} /> {saving ? "Đang lưu..." : form.published ? "Lưu và xuất bản" : "Lưu bản nháp"}
             </button>
           </div>

@@ -129,7 +129,12 @@ export async function PUT(
       },
     });
 
-    return NextResponse.json(updatedPost, { status: 200 });
+    return NextResponse.json({
+      id: updatedPost.id,
+      titleEn: updatedPost.titleEn,
+      excerptEn: updatedPost.excerptEn,
+      published: updatedPost.published,
+    });
   } catch (error) {
     console.error("Lỗi cập nhật blog:", error);
     return NextResponse.json(

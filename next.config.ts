@@ -8,17 +8,20 @@ const nextConfig: NextConfig = {
     ignoreDuringBuilds: true,
   },
   async rewrites() {
-    return [
-      {
-        source: "/lixi-tet",
-        destination: "https://lixi-tet-five.vercel.app/",
-      },
-      {
-        source: "/lixi-tet/:path*",
-        destination: "https://lixi-tet-five.vercel.app/:path*",
-      },
-      { source: "/(.*)", destination: "/api" },
-    ];
+    return {
+      beforeFiles: [],
+      afterFiles: [
+        {
+          source: "/lixi-tet",
+          destination: "https://lixi-tet-five.vercel.app/",
+        },
+        {
+          source: "/lixi-tet/:path*",
+          destination: "https://lixi-tet-five.vercel.app/:path*",
+        },
+      ],
+      fallback: [{ source: "/(.*)", destination: "/api" }],
+    };
   },
 };
 
