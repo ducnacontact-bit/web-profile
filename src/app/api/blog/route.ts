@@ -16,11 +16,13 @@ export async function GET(request: Request) {
           titleEn: true,
           excerpt: true,
           excerptEn: true,
-          image: true,
           createdAt: true,
         },
       });
-      return NextResponse.json(posts);
+      return NextResponse.json(posts.map((post) => ({
+        ...post,
+        image: `/api/blog/image/${post.id}`,
+      })));
     }
 
     const authError = await requireAdmin();

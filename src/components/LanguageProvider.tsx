@@ -11,19 +11,20 @@ interface LanguageContextType {
 }
 
 const LanguageContext = createContext<LanguageContextType>({
-  lang: "EN",
+  lang: "VI",
   setLang: () => {},
   toggleLang: () => {},
 });
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("EN");
+  const [lang, setLangState] = useState<Lang>("VI");
 
   useEffect(() => {
     const saved = localStorage.getItem("lang");
     if (saved === "EN" || saved === "VI") {
-      setLangState(saved);
+      const timer = window.setTimeout(() => setLangState(saved), 0);
       document.documentElement.lang = saved.toLowerCase();
+      return () => window.clearTimeout(timer);
     }
   }, []);
 

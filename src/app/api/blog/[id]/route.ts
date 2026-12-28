@@ -41,14 +41,16 @@ export async function GET(
         excerptEn: true,
         content: true,
         contentEn: true,
-        image: true,
         createdAt: true,
       },
     });
     if (!post) {
       return NextResponse.json({ error: "Không tìm thấy bài viết" }, { status: 404 });
     }
-    return NextResponse.json(post);
+    return NextResponse.json({
+      ...post,
+      image: `/api/blog/image/${post.id}`,
+    });
   } catch (error) {
     console.error("GET /api/blog/[id] error:", error);
     return NextResponse.json({ error: "Không thể tải bài viết" }, { status: 500 });

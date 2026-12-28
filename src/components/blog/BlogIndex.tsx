@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -15,30 +14,8 @@ interface BlogSummary {
   createdAt: string;
 }
 
-export default function BlogIndex() {
+export default function BlogIndex({ posts }: { posts: BlogSummary[] }) {
   const { lang } = useLanguage();
-  const [posts, setPosts] = useState<BlogSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/blog?view=public", { cache: "no-store", signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error("Blog request failed");
-        return response.json();
-      })
-      .then((result) => {
-        if (Array.isArray(result)) setPosts(result);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, []);
 
   return (
     <main className="min-h-screen bg-neutral-100 px-4 pb-20 pt-28 text-neutral-900 dark:bg-[#111] dark:text-white sm:px-6 sm:pt-32">
@@ -54,11 +31,7 @@ export default function BlogIndex() {
           </p>
         </div>
 
-        {loading ? (
-          <p className="text-sm text-neutral-500">{lang === "VI" ? "Đang tải bài viết..." : "Loading posts..."}</p>
-        ) : error ? (
-          <p role="alert" className="text-sm text-red-500">{lang === "VI" ? "Không thể tải bài viết. Vui lòng thử lại sau." : "Could not load posts. Please try again later."}</p>
-        ) : posts.length === 0 ? (
+        {posts.length === 0 ? (
           <p className="text-sm text-neutral-500">{lang === "VI" ? "Chưa có bài viết nào." : "No posts yet."}</p>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -68,7 +41,7 @@ export default function BlogIndex() {
               return (
                 <Link key={post.id} href={`/blog/${post.id}`} className="group overflow-hidden rounded-2xl border border-neutral-300 bg-white shadow-sm transition-colors hover:border-neutral-500 dark:border-white/10 dark:bg-[#191919] dark:hover:border-white/30">
                   <div className="aspect-[16/10] overflow-hidden bg-neutral-200 dark:bg-neutral-800">
-                    <img src={post.image} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                    <img src={post.image} alt={title} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                   </div>
                   <div className="p-5">
                     <time dateTime={post.createdAt} className="text-xs text-neutral-500">

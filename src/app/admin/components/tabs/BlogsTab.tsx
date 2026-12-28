@@ -296,6 +296,14 @@ export default function BlogsTab() {
             </label>
           </div>
 
+          <div className="rounded-xl border border-neutral-700 bg-neutral-900 p-4">
+            <p className="text-xs font-semibold text-neutral-400">Xem trước kết quả tìm kiếm</p>
+            <p className="mt-3 truncate text-xs text-emerald-400">www.ducngx.online/blog/{editingId || "bai-viet-moi"}</p>
+            <p className="mt-1 line-clamp-2 text-base font-medium text-blue-400">{form.title.trim() || "Tiêu đề bài viết"}</p>
+            <p className="mt-1 line-clamp-2 text-xs leading-5 text-neutral-400">{form.excerpt.trim() || "Mô tả ngắn của bài viết sẽ xuất hiện ở đây."}</p>
+            <p className="mt-3 text-xs text-neutral-500">Tiêu đề và mô tả này được dùng trong thẻ SEO và khi chia sẻ bài viết. Hãy viết rõ chủ đề chính của bài.</p>
+          </div>
+
           <div className="grid gap-4 lg:grid-cols-[1fr_180px]">
             <div className="space-y-2">
               <label htmlFor="blog-cover" className="block text-xs font-medium text-neutral-300">Ảnh bìa</label>
