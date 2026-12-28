@@ -6,8 +6,25 @@ import { translateViToEn } from "../../../lib/auto-translate";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    if (new URL(request.url).searchParams.get("view") === "public") {
+      const hero = await db.heroSection.findFirst({
+        select: {
+          greeting: true,
+          greetingEn: true,
+          roles: true,
+          rolesEn: true,
+          description: true,
+          descriptionEn: true,
+          socials: true,
+        },
+      });
+      return NextResponse.json(hero || {}, {
+        headers: { "Cache-Control": "public, max-age=60, must-revalidate" },
+      });
+    }
+
     let hero = await db.heroSection.findFirst();
     if (!hero) {
       hero = await db.heroSection.create({
@@ -25,7 +42,7 @@ export async function GET() {
       });
     }
     return NextResponse.json(hero);
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Lỗi tải dữ liệu" }, { status: 500 });
   }
 }

@@ -12,8 +12,6 @@ interface HeroData {
   greetingEn?: string | null;
   description?: string | null;
   descriptionEn?: string | null;
-  darkBgUrl?: string;
-  lightBgUrl?: string;
   socials?:
     | {
         platform: string;
@@ -106,7 +104,6 @@ export default function Hero() {
   const { lang } = useLanguage();
   const t = uiText[lang];
 
-  const [isLoaded, setIsLoaded] = useState(false);
   const [heroData, setHeroData] = useState<HeroData>({
     roles: uiText.VI.defaultRoles,
     rolesEn: uiText.EN.defaultRoles,
@@ -114,8 +111,6 @@ export default function Hero() {
     greetingEn: uiText.EN.defaultGreeting,
     description: uiText.VI.defaultDescription,
     descriptionEn: uiText.EN.defaultDescription,
-    darkBgUrl: "",
-    lightBgUrl: "",
     socials: [],
   });
 
@@ -123,10 +118,8 @@ export default function Hero() {
   const [currentText, setCurrentText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [typingSpeed, setTypingSpeed] = useState(150);
-  const [isDarkMode, setIsDarkMode] = useState(true);
-
   useEffect(() => {
-    fetch("/api/hero", { cache: "no-store" })
+    fetch("/api/hero?view=public")
       .then((res) => res.json())
       .then((data) => {
         if (data && !data.error) {
@@ -149,14 +142,11 @@ export default function Hero() {
             greetingEn: data.greetingEn ?? null,
             description: data.description ?? uiText.VI.defaultDescription,
             descriptionEn: data.descriptionEn ?? null,
-            darkBgUrl: data.darkBgUrl || "",
-            lightBgUrl: data.lightBgUrl || "",
             socials: parsedSocials,
           });
         }
       })
-      .catch((err) => console.error(t.fetchError, err))
-      .finally(() => setIsLoaded(true));
+      .catch((err) => console.error(t.fetchError, err));
   }, [t.fetchError]);
 
   const displayGreeting = getLocalizedText(
@@ -181,26 +171,13 @@ export default function Hero() {
   );
 
   useEffect(() => {
-    setCurrentRoleIndex(0);
-    setCurrentText("");
-    setIsDeleting(false);
+    const timer = window.setTimeout(() => {
+      setCurrentRoleIndex(0);
+      setCurrentText("");
+      setIsDeleting(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [lang, heroData.roles, heroData.rolesEn]);
-
-  useEffect(() => {
-    const checkTheme = () => {
-      const root = document.documentElement;
-      setIsDarkMode(root.classList.contains("dark"));
-    };
-
-    checkTheme();
-    const observer = new MutationObserver(checkTheme);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     const fullText = displayRoles[currentRoleIndex] || "";
@@ -289,24 +266,20 @@ export default function Hero() {
     };
   };
 
-  const activeBgUrl = isLoaded
-    ? isDarkMode
-      ? heroData.darkBgUrl
-      : heroData.lightBgUrl
-    : "";
-
   return (
     <section
       id="home"
       className="relative flex min-h-screen items-center justify-center overflow-hidden bg-neutral-200 text-neutral-900 dark:bg-[#111] dark:text-white pt-16 pb-16 sm:pt-20 sm:pb-12 transition-colors duration-300"
     >
       <div
-        className={`absolute inset-0 z-0 bg-cover bg-[62%_center] sm:bg-center bg-no-repeat transition-opacity duration-500 ${
-          isDarkMode ? "opacity-30" : "opacity-75"
-        }`}
-        style={{
-          backgroundImage: activeBgUrl ? `url('${activeBgUrl}')` : undefined,
-        }}
+        aria-hidden="true"
+        className="absolute inset-0 z-0 bg-cover bg-[62%_center] bg-no-repeat opacity-75 sm:bg-center dark:hidden"
+        style={{ backgroundImage: 'url("/api/hero/background?theme=light")' }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 z-0 hidden bg-cover bg-[62%_center] bg-no-repeat opacity-30 sm:bg-center dark:block"
+        style={{ backgroundImage: 'url("/api/hero/background?theme=dark")' }}
       />
 
       <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 text-center">
@@ -366,7 +339,7 @@ export default function Hero() {
               : [];
 
             if (socialLinks.length > 0) {
-              return socialLinks.map((social: any, index: number) => {
+              return socialLinks.map((social, index: number) => {
                 const { svgPath, hoverBg } = getSocialIconAndColor(
                   social.platform,
                 );
