@@ -1,7 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from "react";
+import { EditorContent, useEditor } from "@tiptap/react";
+import type { Editor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
+import StarterKit from "@tiptap/starter-kit";
+import TextAlign from "@tiptap/extension-text-align";
+import { TextStyleKit } from "@tiptap/extension-text-style";
+import Subscript from "@tiptap/extension-subscript";
+import Superscript from "@tiptap/extension-superscript";
+import Highlight from "@tiptap/extension-highlight";
 import { marked } from "marked";
+import { BlogImage, blogTableExtensions } from "./blog-editor-extensions";
 import { BLOG_HTML_PREFIX, getBlogHtml, isHtmlBlogContent, sanitizeBlogHtml, slugifyBlogImageName } from "@/lib/blog-html";
 
 interface Props {
@@ -10,6 +20,22 @@ interface Props {
   onImagePendingChange: (pending: boolean) => void;
   preview: ReactNode;
 }
+
+type Alignment = "left" | "center" | "right";
+const buttonClass = "rounded border border-neutral-700 px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40";
+const IMAGE_WIDTH_MIN = 120;
+const IMAGE_WIDTH_MAX = 1200;
+
+const extensions = [
+  StarterKit.configure({ heading: { levels: [1, 2, 3, 4, 5, 6] } }),
+  BlogImage,
+  ...blogTableExtensions,
+  TextAlign.configure({ types: ["heading", "paragraph"] }),
+  TextStyleKit,
+  Subscript,
+  Superscript,
+  Highlight.configure({ multicolor: true }),
+];
 
 function editorHtml(value: string): string {
   if (!value.trim()) return "";
@@ -21,11 +47,6 @@ function editorHtml(value: string): string {
       .replace(/==([^=]+)==/g, "<mark>$1</mark>");
   return sanitizeBlogHtml(html);
 }
-
-const buttonClass = "rounded border border-neutral-700 px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-neutral-700";
-const IMAGE_WIDTH_MIN = 120;
-const IMAGE_WIDTH_MAX = 1200;
-type ImageAlign = "left" | "center" | "right";
 
 function validImageWidth(value: string): boolean {
   if (!value) return true;
@@ -70,108 +91,116 @@ async function compressInlineImage(file: File): Promise<string> {
   }
 }
 
+function tablePosition(editor: Editor, tableElement?: HTMLTableElement | null): number | null {
+  const { selection, doc } = editor.state;
+  if (tableElement && editor.view.dom.contains(tableElement)) {
+    const domPos = editor.view.posAtDOM(tableElement, 0);
+    const resolved = doc.resolve(domPos);
+    for (let depth = resolved.depth; depth > 0; depth--) {
+      if (resolved.node(depth).type.name === "table") return resolved.before(depth);
+    }
+    if (doc.nodeAt(domPos)?.type.name === "table") return domPos;
+  }
+  if (selection instanceof NodeSelection && selection.node.type.name === "table") return selection.from;
+  const { $from } = selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name === "table") return $from.before(depth);
+  }
+  return null;
+}
+
 export default function RichBlogEditor({ value, onChange, onImagePendingChange, preview }: Props) {
-  const editorRef = useRef<HTMLDivElement>(null);
-  const selectedImageRef = useRef<HTMLImageElement | null>(null);
-  const selectedTableRef = useRef<HTMLTableElement | null>(null);
-  const rangeRef = useRef<Range | null>(null);
+  const onChangeRef = useRef(onChange);
   const lastEmitted = useRef<string | null>(null);
+  const selectedTableRef = useRef<HTMLTableElement | null>(null);
   const [sourceMode, setSourceMode] = useState(false);
   const [pendingImage, setPendingImage] = useState<{ src: string; fileName: string } | null>(null);
   const [imageName, setImageName] = useState("");
   const [imageWidth, setImageWidth] = useState("");
-  const [imageAlign, setImageAlign] = useState<ImageAlign>("center");
+  const [imageAlign, setImageAlign] = useState<Alignment>("center");
   const [selectedImageWidth, setSelectedImageWidth] = useState<string | null>(null);
-  const [selectedImageAlign, setSelectedImageAlign] = useState<ImageAlign>("center");
+  const [selectedImageAlign, setSelectedImageAlign] = useState<Alignment>("center");
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState("");
+  const [, setSelectionVersion] = useState(0);
 
+  const editor = useEditor({
+    extensions,
+    content: editorHtml(value),
+    immediatelyRender: false,
+    editorProps: { attributes: { class: "blog-rich-content min-h-full bg-neutral-100 p-5 text-sm text-neutral-900 outline-none dark:bg-[#1a1a1a] dark:text-white sm:text-base" } },
+    onUpdate: ({ editor: current }) => {
+      const next = BLOG_HTML_PREFIX + current.getHTML();
+      lastEmitted.current = next;
+      onChangeRef.current(next);
+    },
+    onSelectionUpdate: ({ editor: current }) => {
+      const selection = current.state.selection;
+      const image = selection instanceof NodeSelection && selection.node.type.name === "image" ? selection.node : null;
+      setSelectedImageWidth(image ? String(image.attrs.width || "") : null);
+      setSelectedImageAlign(image?.attrs.imageAlign === "left" || image?.attrs.imageAlign === "right" ? image.attrs.imageAlign : "center");
+      setSelectionVersion((version) => version + 1);
+    },
+  }, []);
+
+  useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
   useEffect(() => {
     onImagePendingChange(imageBusy || Boolean(pendingImage));
     return () => onImagePendingChange(false);
   }, [imageBusy, pendingImage, onImagePendingChange]);
-
   useEffect(() => {
-    if (sourceMode || !editorRef.current || lastEmitted.current === value) return;
-    editorRef.current.innerHTML = editorHtml(value);
-  }, [value, sourceMode]);
-
-  function emit() {
-    rememberSelection();
-    const next = BLOG_HTML_PREFIX + (editorRef.current?.innerHTML || "");
-    lastEmitted.current = next;
-    onChange(next);
-  }
-
-  function rememberSelection() {
-    const selection = window.getSelection();
-    if (selection?.rangeCount && editorRef.current?.contains(selection.anchorNode)) {
-      rangeRef.current = selection.getRangeAt(0).cloneRange();
-    }
-  }
-
-  function command(name: string, argument?: string) {
-    editorRef.current?.focus();
-    const selection = window.getSelection();
-    if (selection && rangeRef.current && editorRef.current?.contains(rangeRef.current.commonAncestorContainer)) {
-      selection.removeAllRanges();
-      selection.addRange(rangeRef.current);
-    }
-    document.execCommand(name, false, argument);
-    emit();
-  }
-
-  function alignContent(alignment: "left" | "center" | "right") {
-    const table = selectedTableRef.current;
-    if (table && editorRef.current?.contains(table)) {
-      if (alignment === "left") table.removeAttribute("data-table-align");
-      else table.setAttribute("data-table-align", alignment);
-      emit();
-      return;
-    }
-    command(`justify${alignment[0].toUpperCase()}${alignment.slice(1)}`);
-  }
-
-  function insert(html: string) {
-    command("insertHTML", html);
-  }
+    if (!editor || sourceMode || lastEmitted.current === value) return;
+    editor.commands.setContent(editorHtml(value), { emitUpdate: false });
+  }, [editor, value, sourceMode]);
 
   function toggleSource() {
+    if (!editor) return;
     if (sourceMode) {
       const clean = sanitizeBlogHtml(getBlogHtml(value));
       const next = BLOG_HTML_PREFIX + clean;
       lastEmitted.current = next;
-      onChange(next);
+      onChangeRef.current(next);
+      editor.commands.setContent(clean, { emitUpdate: false });
       setSourceMode(false);
-      requestAnimationFrame(() => {
-        if (editorRef.current) editorRef.current.innerHTML = clean;
-      });
     } else {
-      if (!isHtmlBlogContent(value)) {
-        const next = BLOG_HTML_PREFIX + editorHtml(value);
-        lastEmitted.current = next;
-        onChange(next);
-      } else {
-        emit();
-      }
+      const next = BLOG_HTML_PREFIX + editor.getHTML();
+      lastEmitted.current = next;
+      onChangeRef.current(next);
       setSourceMode(true);
     }
   }
 
-  function addLink() {
-    const url = window.prompt("Dán liên kết (https:// hoặc /đường-dẫn):");
-    if (!url) return;
-    if (!/^(https?:\/\/|mailto:|\/(?!\/))/i.test(url.trim())) return;
-    command("createLink", url.trim());
+  function alignContent(alignment: Alignment | "justify") {
+    if (!editor) return;
+    const position = alignment !== "justify" ? tablePosition(editor, selectedTableRef.current) : null;
+    if (position !== null) {
+      const table = editor.state.doc.nodeAt(position);
+      if (table?.type.name === "table") {
+        editor.view.dispatch(editor.state.tr.setNodeMarkup(position, undefined, { ...table.attrs, tableAlign: alignment }));
+        return;
+      }
+    }
+    editor.chain().focus().setTextAlign(alignment).run();
   }
 
-  function addImage() {
+  function addLink() {
+    if (!editor) return;
+    const url = window.prompt("Dán liên kết (https:// hoặc /đường-dẫn):");
+    if (!url || !/^(https?:\/\/|mailto:|\/(?!\/))/i.test(url.trim())) return;
+    if (editor.state.selection.empty) {
+      editor.chain().focus().insertContent(`<a href="${escapeAttribute(url.trim())}">${escapeAttribute(url.trim())}</a>`).run();
+    } else {
+      editor.chain().focus().setLink({ href: url.trim() }).run();
+    }
+  }
+
+  function addImageUrl() {
+    if (!editor) return;
     const url = window.prompt("Dán URL ảnh (https:// hoặc /đường-dẫn):");
-    if (!url) return;
-    if (!/^(https?:\/\/|\/(?!\/))/i.test(url.trim())) return;
-    const name = window.prompt("Tên ảnh mô tả nội dung (dùng làm alt text):");
-    if (!name?.trim()) return;
-    insert(`<img src="${escapeAttribute(url.trim())}" alt="${escapeAttribute(name.trim())}" title="${escapeAttribute(name.trim())}" data-image-name="${escapeAttribute(name.trim())}">`);
+    if (!url || !/^(https?:\/\/|\/(?!\/))/i.test(url.trim())) return;
+    const name = window.prompt("Tên ảnh mô tả nội dung (dùng làm alt text):")?.trim();
+    if (!name) return;
+    editor.chain().focus().insertContent(`<p><img src="${escapeAttribute(url.trim())}" alt="${escapeAttribute(name)}" title="${escapeAttribute(name)}" data-image-name="${escapeAttribute(name)}"></p>`).run();
   }
 
   async function chooseImage(event: ChangeEvent<HTMLInputElement>) {
@@ -194,7 +223,7 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
 
   function insertUploadedImage() {
     const name = imageName.trim().replace(/\s+/g, " ");
-    if (!pendingImage || name.length < 3) {
+    if (!editor || !pendingImage || name.length < 3) {
       setImageError("Hãy nhập tên ảnh mô tả rõ nội dung, tối thiểu 3 ký tự.");
       return;
     }
@@ -203,9 +232,9 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
       return;
     }
     const safeName = escapeAttribute(name);
-    const widthAttribute = imageWidth ? ` width="${imageWidth}"` : "";
-    const alignAttribute = imageAlign === "center" ? "" : ` data-image-align="${imageAlign}"`;
-    insert(`<p><img src="${pendingImage.src}" alt="${safeName}" title="${safeName}" data-image-name="${safeName}"${widthAttribute}${alignAttribute}></p><p><br></p>`);
+    const width = imageWidth ? ` width="${imageWidth}"` : "";
+    const align = imageAlign === "center" ? "" : ` data-image-align="${imageAlign}"`;
+    editor.chain().focus().insertContent(`<p><img src="${pendingImage.src}" alt="${safeName}" title="${safeName}" data-image-name="${safeName}"${width}${align}></p><p></p>`).run();
     setPendingImage(null);
     setImageName("");
     setImageWidth("");
@@ -213,104 +242,108 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
     setImageError("");
   }
 
-  function selectImage(event: MouseEvent<HTMLDivElement>) {
-    const image = event.target instanceof HTMLImageElement ? event.target : null;
-    const clickedTable = event.target instanceof Element ? event.target.closest<HTMLTableElement>("table") : null;
-    const tableBesideClick = !clickedTable && event.target === editorRef.current
-      ? Array.from(editorRef.current.querySelectorAll<HTMLTableElement>("table")).find((table) => {
+  function applySelectedImageSettings(reset = false) {
+    if (!editor || selectedImageWidth === null) return;
+    if (!reset && !validImageWidth(selectedImageWidth)) {
+      setImageError(`Chiều rộng ảnh phải từ ${IMAGE_WIDTH_MIN} đến ${IMAGE_WIDTH_MAX} px hoặc để trống.`);
+      return;
+    }
+    editor.chain().focus().updateAttributes("image", {
+      width: reset || !selectedImageWidth ? null : Number(selectedImageWidth),
+      imageAlign: reset ? "center" : selectedImageAlign,
+    }).run();
+    if (reset) { setSelectedImageWidth(""); setSelectedImageAlign("center"); }
+    setImageError("");
+  }
+
+  function handleEditorClick(event: MouseEvent<HTMLDivElement>) {
+    if (!editor) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const image = target?.closest("img");
+    if (image && editor.view.dom.contains(image)) {
+      editor.commands.setNodeSelection(editor.view.posAtDOM(image, 0));
+    }
+    const clickedTable = target?.closest<HTMLTableElement>("table");
+    const besideTable = !clickedTable && event.target === editor.view.dom
+      ? Array.from(editor.view.dom.querySelectorAll<HTMLTableElement>("table")).find((table) => {
           const rect = table.getBoundingClientRect();
           return event.clientY >= rect.top && event.clientY <= rect.bottom;
         })
       : null;
-    selectedTableRef.current = clickedTable || tableBesideClick || null;
-    selectedImageRef.current = image;
-    setSelectedImageWidth(image ? image.getAttribute("width") || "" : null);
-    setSelectedImageAlign(image?.getAttribute("data-image-align") === "left" ? "left" : image?.getAttribute("data-image-align") === "right" ? "right" : "center");
-    setImageError("");
-  }
-
-  function applySelectedImageSettings() {
-    const image = selectedImageRef.current;
-    if (!image || selectedImageWidth === null) return;
-    if (!validImageWidth(selectedImageWidth)) {
-      setImageError(`Chiều rộng ảnh phải từ ${IMAGE_WIDTH_MIN} đến ${IMAGE_WIDTH_MAX} px hoặc để trống.`);
-      return;
-    }
-    if (selectedImageWidth) image.setAttribute("width", selectedImageWidth);
-    else image.removeAttribute("width");
-    if (selectedImageAlign === "center") image.removeAttribute("data-image-align");
-    else image.setAttribute("data-image-align", selectedImageAlign);
-    image.style.removeProperty("width");
-    emit();
-    setImageError("");
-  }
-
-  function paste(event: ClipboardEvent<HTMLDivElement>) {
-    event.preventDefault();
-    const html = event.clipboardData.getData("text/html");
-    const plain = event.clipboardData.getData("text/plain");
-    const safe = html
-      ? sanitizeBlogHtml(html)
-      : plain.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r?\n/g, "<br>");
-    insert(safe);
+    selectedTableRef.current = clickedTable || besideTable || null;
   }
 
   return (
     <div className="overflow-hidden rounded-lg border border-neutral-700">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-neutral-700 bg-neutral-900 p-2" onMouseDown={(event) => { rememberSelection(); if ((event.target as HTMLElement).closest("button")) event.preventDefault(); }}>
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-neutral-700 bg-neutral-900 p-2">
         <button type="button" className={`${buttonClass} ${!sourceMode ? "bg-neutral-700" : ""}`} onClick={() => sourceMode && toggleSource()}>Soạn thảo</button>
         <button type="button" className={`${buttonClass} ${sourceMode ? "bg-neutral-700" : ""}`} onClick={() => !sourceMode && toggleSource()}>Mã HTML</button>
-        {!sourceMode && <>
+        {!sourceMode && editor && <>
           <span className="mx-1 h-5 border-l border-neutral-700" />
-          <select title="Kiểu đoạn" aria-label="Kiểu đoạn" className={buttonClass} defaultValue="" onChange={(event) => { if (event.currentTarget.value) command("formatBlock", event.currentTarget.value); event.currentTarget.value = ""; }}>
-            <option value="" disabled>Kiểu đoạn</option>
-            <option value="p">Đoạn văn</option>
-            <option value="h1">H1</option><option value="h2">H2</option><option value="h3">H3</option>
-            <option value="h4">H4</option><option value="h5">H5</option><option value="h6">H6</option>
-            <option value="blockquote">Trích dẫn</option><option value="pre">Khối mã</option>
+          <select aria-label="Kiểu đoạn" title="Kiểu đoạn" className={buttonClass} defaultValue="" onChange={(event) => {
+            const level = Number(event.currentTarget.value);
+            if (level) editor.chain().focus().setHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 }).run();
+            else editor.chain().focus().setParagraph().run();
+            event.currentTarget.value = "";
+          }}>
+            <option value="" disabled>Kiểu đoạn</option><option value="0">Đoạn văn</option>
+            {[1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>H{level}</option>)}
           </select>
-          <button type="button" className={buttonClass} title="Chữ đậm" onClick={() => command("bold")}><b>B</b></button>
-          <button type="button" className={buttonClass} title="Chữ nghiêng" onClick={() => command("italic")}><i>I</i></button>
-          <button type="button" className={buttonClass} title="Gạch chân" onClick={() => command("underline")}><u>U</u></button>
-          <button type="button" className={buttonClass} title="Gạch ngang" onClick={() => command("strikeThrough")}><s>S</s></button>
-          <button type="button" className={buttonClass} title="Chỉ số dưới" onClick={() => command("subscript")}>X₂</button>
-          <button type="button" className={buttonClass} title="Chỉ số trên" onClick={() => command("superscript")}>X²</button>
-          <select title="Cỡ chữ" aria-label="Cỡ chữ" className={buttonClass} defaultValue="" onChange={(event) => { if (event.currentTarget.value) command("fontSize", event.currentTarget.value); event.currentTarget.value = ""; }}>
-            <option value="" disabled>Cỡ chữ</option>
-            <option value="1">Rất nhỏ</option><option value="2">Nhỏ</option><option value="3">Thường</option>
-            <option value="4">Lớn</option><option value="5">Rất lớn</option><option value="6">Cực lớn</option>
+          <button type="button" className={buttonClass} title="Chữ đậm" onClick={() => editor.chain().focus().toggleBold().run()}><b>B</b></button>
+          <button type="button" className={buttonClass} title="Chữ nghiêng" onClick={() => editor.chain().focus().toggleItalic().run()}><i>I</i></button>
+          <button type="button" className={buttonClass} title="Gạch chân" onClick={() => editor.chain().focus().toggleUnderline().run()}><u>U</u></button>
+          <button type="button" className={buttonClass} title="Gạch ngang" onClick={() => editor.chain().focus().toggleStrike().run()}><s>S</s></button>
+          <button type="button" className={buttonClass} title="Chỉ số dưới" onClick={() => editor.chain().focus().toggleSubscript().run()}>X₂</button>
+          <button type="button" className={buttonClass} title="Chỉ số trên" onClick={() => editor.chain().focus().toggleSuperscript().run()}>X²</button>
+          <select aria-label="Cỡ chữ" title="Cỡ chữ" className={buttonClass} defaultValue="" onChange={(event) => {
+            if (event.currentTarget.value === "default") editor.chain().focus().unsetFontSize().run();
+            else editor.chain().focus().setFontSize(`${event.currentTarget.value}px`).run();
+            event.currentTarget.value = "";
+          }}>
+            <option value="" disabled>Cỡ chữ</option><option value="default">Mặc định</option>
+            {[12, 14, 16, 18, 20, 24, 28, 32, 40].map((size) => <option key={size} value={size}>{size}px</option>)}
           </select>
-          <label className={buttonClass} title="Màu chữ">Màu chữ <input type="color" className="ml-1 h-4 w-5 cursor-pointer align-middle" onChange={(event) => command("foreColor", event.target.value)} /></label>
-          <label className={buttonClass} title="Màu nền chữ">Tô màu <input type="color" className="ml-1 h-4 w-5 cursor-pointer align-middle" defaultValue="#fff2a8" onChange={(event) => command("hiliteColor", event.target.value)} /></label>
-          <button type="button" className={buttonClass} title="Danh sách dấu chấm" onClick={() => command("insertUnorderedList")}>• Danh sách</button>
-          <button type="button" className={buttonClass} title="Danh sách đánh số" onClick={() => command("insertOrderedList")}>1. Danh sách</button>
-          <button type="button" className={buttonClass} title="Căn trái chữ hoặc bảng đang chọn" onClick={() => alignContent("left")}>Trái</button>
-          <button type="button" className={buttonClass} title="Căn giữa chữ hoặc bảng đang chọn" onClick={() => alignContent("center")}>Giữa</button>
-          <button type="button" className={buttonClass} title="Căn phải chữ hoặc bảng đang chọn" onClick={() => alignContent("right")}>Phải</button>
-          <button type="button" className={buttonClass} title="Căn đều" onClick={() => command("justifyFull")}>Đều</button>
-          <button type="button" className={buttonClass} title="Thụt lề" onClick={() => command("indent")}>Thụt lề</button>
-          <button type="button" className={buttonClass} title="Giảm thụt lề" onClick={() => command("outdent")}>Giảm lề</button>
+          <label className={buttonClass}>Màu chữ <input type="color" className="ml-1 h-4 w-5 cursor-pointer align-middle" onChange={(event) => editor.chain().focus().setColor(event.target.value).run()} /></label>
+          <label className={buttonClass}>Tô màu <input type="color" className="ml-1 h-4 w-5 cursor-pointer align-middle" defaultValue="#fff2a8" onChange={(event) => editor.chain().focus().setHighlight({ color: event.target.value }).run()} /></label>
+          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleBulletList().run()}>• Danh sách</button>
+          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1. Danh sách</button>
+          <button type="button" className={buttonClass} onClick={() => alignContent("left")}>Trái</button>
+          <button type="button" className={buttonClass} onClick={() => alignContent("center")}>Giữa</button>
+          <button type="button" className={buttonClass} onClick={() => alignContent("right")}>Phải</button>
+          <button type="button" className={buttonClass} onClick={() => alignContent("justify")}>Đều</button>
+          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleBlockquote().run()}>Trích dẫn</button>
+          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>Khối mã</button>
           <button type="button" className={buttonClass} onClick={addLink}>Liên kết</button>
           <label className={`${buttonClass} cursor-pointer`} title="Chọn ảnh từ máy để chèn vào bài">{imageBusy ? "Đang nén ảnh..." : "Tải ảnh lên"}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" disabled={imageBusy} onChange={(event) => void chooseImage(event)} /></label>
-          <button type="button" className={buttonClass} onClick={addImage}>Ảnh URL</button>
-          <button type="button" className={buttonClass} onClick={() => insert("<table><tbody><tr><th>Cột 1</th><th>Cột 2</th></tr><tr><td>Nhập nội dung</td><td>Nhập nội dung</td></tr></tbody></table><p><br></p>")}>Bảng</button>
-          <button type="button" className={buttonClass} onClick={() => command("insertHorizontalRule")}>Đường kẻ</button>
-          <button type="button" className={buttonClass} title="Xóa định dạng" onClick={() => command("removeFormat")}>Xóa kiểu</button>
-          <button type="button" className={buttonClass} title="Hoàn tác" onClick={() => command("undo")}>↶</button>
-          <button type="button" className={buttonClass} title="Làm lại" onClick={() => command("redo")}>↷</button>
+          <button type="button" className={buttonClass} onClick={addImageUrl}>Ảnh URL</button>
+          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}>Bảng</button>
+          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().setHorizontalRule().run()}>Đường kẻ</button>
+          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}>Xóa kiểu</button>
+          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().undo().run()}>↶</button>
+          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().redo().run()}>↷</button>
         </>}
       </div>
+      {!sourceMode && editor?.isActive("table") && <div className="flex flex-wrap gap-1.5 border-b border-neutral-700 bg-neutral-950 p-2">
+        <span className="px-2 py-1.5 text-xs text-neutral-400">Bảng:</span>
+        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().addRowAfter().run()}>Thêm hàng</button>
+        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().addColumnAfter().run()}>Thêm cột</button>
+        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().deleteRow().run()}>Xóa hàng</button>
+        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().deleteColumn().run()}>Xóa cột</button>
+        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().mergeCells().run()}>Gộp ô</button>
+        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().splitCell().run()}>Tách ô</button>
+        <button type="button" className={buttonClass} onClick={() => editor.chain().focus().deleteTable().run()}>Xóa bảng</button>
+      </div>}
       {pendingImage && <div role="dialog" aria-label="Đặt tên và chọn cỡ ảnh trong bài viết" className="flex flex-wrap items-center gap-3 border-b border-neutral-700 bg-neutral-950 p-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={pendingImage.src} alt="Ảnh sắp chèn" className="h-20 w-28 rounded object-cover" />
         <div className="min-w-[220px] flex-1 space-y-1">
           <label htmlFor="inline-blog-image-name" className="block text-xs font-semibold text-neutral-200">Tên ảnh mô tả nội dung (bắt buộc)</label>
-          <input id="inline-blog-image-name" value={imageName} onChange={(event) => { setImageName(event.target.value); setImageError(""); }} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} maxLength={120} className="w-full rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500" placeholder="Ví dụ: giao diện website cá nhân" />
+          <input id="inline-blog-image-name" value={imageName} onChange={(event) => { setImageName(event.target.value); setImageError(""); }} maxLength={120} className="w-full rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500" placeholder="Ví dụ: giao diện website cá nhân" />
           <p className="text-xs text-neutral-500">{pendingImage.fileName} → {slugifyBlogImageName(imageName || pendingImage.fileName)}.webp · Tên này cũng là alt text.</p>
           <label htmlFor="inline-blog-image-width" className="block pt-2 text-xs font-semibold text-neutral-200">Chiều rộng ảnh (px, tùy chọn)</label>
           <input id="inline-blog-image-width" type="number" min={IMAGE_WIDTH_MIN} max={IMAGE_WIDTH_MAX} step="1" value={imageWidth} onChange={(event) => { setImageWidth(event.target.value); setImageError(""); }} className="w-40 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500" placeholder="Mặc định" />
-          <p className="text-xs text-neutral-500">Để trống để ảnh giữ kích thước mặc định. Ảnh vẫn tự co trên màn hình nhỏ.</p>
           <label htmlFor="inline-blog-image-align" className="block pt-2 text-xs font-semibold text-neutral-200">Căn ảnh</label>
-          <select id="inline-blog-image-align" value={imageAlign} onChange={(event) => setImageAlign(event.target.value as ImageAlign)} className="w-40 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
+          <select id="inline-blog-image-align" value={imageAlign} onChange={(event) => setImageAlign(event.target.value as Alignment)} className="w-40 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
             <option value="left">Căn trái</option><option value="center">Căn giữa</option><option value="right">Căn phải</option>
           </select>
         </div>
@@ -322,21 +355,21 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
           <input id="selected-blog-image-width" type="number" min={IMAGE_WIDTH_MIN} max={IMAGE_WIDTH_MAX} step="1" value={selectedImageWidth} onChange={(event) => { setSelectedImageWidth(event.target.value); setImageError(""); }} className="block w-40 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500" placeholder="Mặc định" />
         </label>
         <label htmlFor="selected-blog-image-align" className="space-y-1 text-xs font-semibold">Căn ảnh
-          <select id="selected-blog-image-align" value={selectedImageAlign} onChange={(event) => setSelectedImageAlign(event.target.value as ImageAlign)} className="block w-36 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
+          <select id="selected-blog-image-align" value={selectedImageAlign} onChange={(event) => setSelectedImageAlign(event.target.value as Alignment)} className="block w-36 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
             <option value="left">Trái</option><option value="center">Giữa</option><option value="right">Phải</option>
           </select>
         </label>
-        <button type="button" className={buttonClass} onClick={applySelectedImageSettings}>Áp dụng</button>
-        <button type="button" className={buttonClass} onClick={() => { selectedImageRef.current?.removeAttribute("width"); selectedImageRef.current?.removeAttribute("data-image-align"); selectedImageRef.current?.style.removeProperty("width"); setSelectedImageWidth(""); setSelectedImageAlign("center"); emit(); setImageError(""); }}>Mặc định</button>
+        <button type="button" className={buttonClass} onClick={() => applySelectedImageSettings()}>Áp dụng</button>
+        <button type="button" className={buttonClass} onClick={() => applySelectedImageSettings(true)}>Mặc định</button>
       </div>}
       {imageError && <p role="alert" className="border-b border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-300">{imageError}</p>}
       <div className="grid lg:grid-cols-2">
         <div className="h-[70vh] min-h-[420px] max-h-[720px] min-w-0 overflow-y-auto">
           {sourceMode ? (
-            <textarea aria-label="Mã HTML bài viết" value={isHtmlBlogContent(value) ? getBlogHtml(value) : editorHtml(value)} onChange={(event) => { const next = BLOG_HTML_PREFIX + event.target.value; lastEmitted.current = next; onChange(next); }} spellCheck={false} className="h-full min-h-[420px] w-full resize-none bg-neutral-950 p-4 font-mono text-xs leading-6 text-neutral-100 outline-none" placeholder="Dán hoặc sửa mã HTML tại đây..." />
-          ) : (
-            <div ref={editorRef} contentEditable suppressContentEditableWarning onInput={emit} onPaste={paste} onClick={selectImage} onMouseUp={rememberSelection} onKeyUp={() => { rememberSelection(); const node = window.getSelection()?.anchorNode; selectedTableRef.current = (node instanceof Element ? node : node?.parentElement)?.closest<HTMLTableElement>("table") || null; }} onBlur={rememberSelection} aria-label="Soạn nội dung bài viết" role="textbox" aria-multiline="true" className="blog-rich-content min-h-full bg-neutral-100 p-5 text-sm text-neutral-900 outline-none dark:bg-[#1a1a1a] dark:text-white sm:text-base" data-placeholder="Viết bài hoặc dán nội dung HTML vào đây..." />
-          )}
+            <textarea aria-label="Mã HTML bài viết" value={isHtmlBlogContent(value) ? getBlogHtml(value) : editorHtml(value)} onChange={(event) => { const next = BLOG_HTML_PREFIX + event.target.value; lastEmitted.current = next; onChangeRef.current(next); }} spellCheck={false} className="h-full min-h-[420px] w-full resize-none bg-neutral-950 p-4 font-mono text-xs leading-6 text-neutral-100 outline-none" placeholder="Dán hoặc sửa mã HTML tại đây..." />
+          ) : editor ? (
+            <div onClick={handleEditorClick} onKeyUp={() => { if (editor && tablePosition(editor) === null) selectedTableRef.current = null; }}><EditorContent editor={editor} /></div>
+          ) : <p className="p-5 text-sm text-neutral-500">Đang mở trình soạn thảo...</p>}
         </div>
         <div className="h-[70vh] min-h-[420px] max-h-[720px] min-w-0 overflow-y-auto border-t border-neutral-700 bg-neutral-100 p-5 text-neutral-900 dark:bg-[#1a1a1a] dark:text-white lg:border-l lg:border-t-0">{preview}</div>
       </div>
