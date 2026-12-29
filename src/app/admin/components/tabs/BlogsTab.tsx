@@ -446,7 +446,7 @@ export default function BlogsTab() {
                 <div className="mt-10">{form.content.trim() ? <BlogContent content={form.content} /> : <p className="text-xs text-neutral-500">Nội dung sẽ hiện ở đây khi bạn viết.</p>}</div>
               </div>
             } />
-            <p className="text-xs text-neutral-500">Trình soạn thảo Tiptap hỗ trợ định dạng chữ, bảng và chỉnh sửa HTML. Tải ảnh lên, đặt tên mô tả SEO, chọn cỡ và căn lề rồi bấm “Chèn ảnh”; bấm vào ảnh để chỉnh lại. Trong bảng có thể thêm/xóa hàng, cột và dùng nút Trái/Giữa/Phải để căn cả bảng. Vùng soạn thảo và xem trước cuộn riêng.</p>
+            <p className="text-xs text-neutral-500">Chọn Viết bài để soạn trên vùng rộng, Xem trước để đọc toàn bài, Song song để đối chiếu hoặc Mã HTML để sửa mã. Tải ảnh lên, đặt tên mô tả SEO, chọn cỡ và căn lề rồi bấm “Chèn ảnh”; bấm vào ảnh để chỉnh lại. Trong bảng có thể thêm/xóa hàng, cột và dùng các nút căn lề để căn cả bảng.</p>
           </div>
 
           <details className="rounded-lg border border-neutral-800 p-4">

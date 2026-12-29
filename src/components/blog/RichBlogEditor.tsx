@@ -10,6 +10,7 @@ import { TextStyleKit } from "@tiptap/extension-text-style";
 import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
 import Highlight from "@tiptap/extension-highlight";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Code2, Columns2, Eraser, Eye, FileCode2, ImagePlus, Italic, Link2, List, ListOrdered, Minus, PenLine, Quote, Redo2, Strikethrough, Table2, Underline, Undo2 } from "lucide-react";
 import { marked } from "marked";
 import { BlogImage, blogTableExtensions } from "./blog-editor-extensions";
 import { BLOG_HTML_PREFIX, getBlogHtml, isHtmlBlogContent, sanitizeBlogHtml, slugifyBlogImageName } from "@/lib/blog-html";
@@ -23,6 +24,12 @@ interface Props {
 
 type Alignment = "left" | "center" | "right";
 const buttonClass = "rounded border border-neutral-700 px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40";
+type ViewMode = "write" | "preview" | "split" | "html";
+const toolButtonClass = "inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-md px-2 text-neutral-300 transition hover:bg-neutral-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40";
+
+function ToolButton({ label, onClick, active = false, children }: { label: string; onClick: () => void; active?: boolean; children: ReactNode }) {
+  return <button type="button" title={label} aria-label={label} aria-pressed={active} className={`${toolButtonClass} ${active ? "bg-amber-500/20 text-amber-300" : ""}`} onClick={onClick}>{children}</button>;
+}
 const IMAGE_WIDTH_MIN = 120;
 const IMAGE_WIDTH_MAX = 1200;
 
@@ -113,7 +120,7 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
   const onChangeRef = useRef(onChange);
   const lastEmitted = useRef<string | null>(null);
   const selectedTableRef = useRef<HTMLTableElement | null>(null);
-  const [sourceMode, setSourceMode] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>("write");
   const [pendingImage, setPendingImage] = useState<{ src: string; fileName: string } | null>(null);
   const [imageName, setImageName] = useState("");
   const [imageWidth, setImageWidth] = useState("");
@@ -149,25 +156,24 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
     return () => onImagePendingChange(false);
   }, [imageBusy, pendingImage, onImagePendingChange]);
   useEffect(() => {
-    if (!editor || sourceMode || lastEmitted.current === value) return;
+    if (!editor || viewMode === "html" || lastEmitted.current === value) return;
     editor.commands.setContent(editorHtml(value), { emitUpdate: false });
-  }, [editor, value, sourceMode]);
+  }, [editor, value, viewMode]);
 
-  function toggleSource() {
+  function changeViewMode(nextMode: ViewMode) {
     if (!editor) return;
-    if (sourceMode) {
+    if (viewMode === "html" && nextMode !== "html") {
       const clean = sanitizeBlogHtml(getBlogHtml(value));
       const next = BLOG_HTML_PREFIX + clean;
       lastEmitted.current = next;
       onChangeRef.current(next);
       editor.commands.setContent(clean, { emitUpdate: false });
-      setSourceMode(false);
-    } else {
+    } else if (nextMode === "html" && viewMode !== "html") {
       const next = BLOG_HTML_PREFIX + editor.getHTML();
       lastEmitted.current = next;
       onChangeRef.current(next);
-      setSourceMode(true);
     }
+    setViewMode(nextMode);
   }
 
   function alignContent(alignment: Alignment | "justify") {
@@ -274,28 +280,30 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-neutral-700">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-neutral-700 bg-neutral-900 p-2">
-        <button type="button" className={`${buttonClass} ${!sourceMode ? "bg-neutral-700" : ""}`} onClick={() => sourceMode && toggleSource()}>Soạn thảo</button>
-        <button type="button" className={`${buttonClass} ${sourceMode ? "bg-neutral-700" : ""}`} onClick={() => !sourceMode && toggleSource()}>Mã HTML</button>
-        {!sourceMode && editor && <>
-          <span className="mx-1 h-5 border-l border-neutral-700" />
-          <select aria-label="Kiểu đoạn" title="Kiểu đoạn" className={buttonClass} defaultValue="" onChange={(event) => {
+    <div className="overflow-hidden rounded-xl border border-neutral-700 bg-[#141416] shadow-xl shadow-black/10">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-700 bg-gradient-to-r from-neutral-900 to-[#211b14] px-4 py-3">
+        <div className="flex items-center gap-2 text-sm font-bold text-white"><PenLine size={17} className="text-amber-400" /> Trình soạn thảo bài viết <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">Tiptap</span></div>
+        <div role="tablist" aria-label="Chế độ soạn bài" className="flex flex-wrap gap-1 rounded-lg border border-neutral-700 bg-neutral-950/70 p-1">
+          {([
+            ["write", "Viết bài", PenLine],
+            ["preview", "Xem trước", Eye],
+            ["split", "Song song", Columns2],
+            ["html", "Mã HTML", FileCode2],
+          ] as const).map(([mode, label, Icon]) => <button key={mode} type="button" role="tab" aria-selected={viewMode === mode} onClick={() => changeViewMode(mode)} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${viewMode === mode ? "bg-amber-500 text-black" : "text-neutral-300 hover:bg-neutral-800 hover:text-white"}`}><Icon size={14} />{label}</button>)}
+        </div>
+      </div>
+      {(viewMode === "write" || viewMode === "split") && editor && <div className="flex flex-wrap items-center gap-2 border-b border-neutral-700 bg-[#1c1c1f] p-2.5">
+        <div className="flex items-center gap-1 rounded-lg border border-neutral-700 bg-neutral-900 p-1">
+          <select aria-label="Kiểu đoạn" title="Kiểu đoạn" className="h-9 rounded-md bg-transparent px-2 text-xs font-semibold text-neutral-200 outline-none" defaultValue="" onChange={(event) => {
             const level = Number(event.currentTarget.value);
             if (level) editor.chain().focus().setHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 }).run();
             else editor.chain().focus().setParagraph().run();
             event.currentTarget.value = "";
           }}>
-            <option value="" disabled>Kiểu đoạn</option><option value="0">Đoạn văn</option>
-            {[1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>H{level}</option>)}
+            <option value="" disabled>Đoạn văn / tiêu đề</option><option value="0">Đoạn văn</option>
+            {[1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>Tiêu đề H{level}</option>)}
           </select>
-          <button type="button" className={buttonClass} title="Chữ đậm" onClick={() => editor.chain().focus().toggleBold().run()}><b>B</b></button>
-          <button type="button" className={buttonClass} title="Chữ nghiêng" onClick={() => editor.chain().focus().toggleItalic().run()}><i>I</i></button>
-          <button type="button" className={buttonClass} title="Gạch chân" onClick={() => editor.chain().focus().toggleUnderline().run()}><u>U</u></button>
-          <button type="button" className={buttonClass} title="Gạch ngang" onClick={() => editor.chain().focus().toggleStrike().run()}><s>S</s></button>
-          <button type="button" className={buttonClass} title="Chỉ số dưới" onClick={() => editor.chain().focus().toggleSubscript().run()}>X₂</button>
-          <button type="button" className={buttonClass} title="Chỉ số trên" onClick={() => editor.chain().focus().toggleSuperscript().run()}>X²</button>
-          <select aria-label="Cỡ chữ" title="Cỡ chữ" className={buttonClass} defaultValue="" onChange={(event) => {
+          <select aria-label="Cỡ chữ" title="Cỡ chữ" className="h-9 rounded-md bg-transparent px-2 text-xs font-semibold text-neutral-200 outline-none" defaultValue="" onChange={(event) => {
             if (event.currentTarget.value === "default") editor.chain().focus().unsetFontSize().run();
             else editor.chain().focus().setFontSize(`${event.currentTarget.value}px`).run();
             event.currentTarget.value = "";
@@ -303,27 +311,43 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
             <option value="" disabled>Cỡ chữ</option><option value="default">Mặc định</option>
             {[12, 14, 16, 18, 20, 24, 28, 32, 40].map((size) => <option key={size} value={size}>{size}px</option>)}
           </select>
-          <label className={buttonClass}>Màu chữ <input type="color" className="ml-1 h-4 w-5 cursor-pointer align-middle" onChange={(event) => editor.chain().focus().setColor(event.target.value).run()} /></label>
-          <label className={buttonClass}>Tô màu <input type="color" className="ml-1 h-4 w-5 cursor-pointer align-middle" defaultValue="#fff2a8" onChange={(event) => editor.chain().focus().setHighlight({ color: event.target.value }).run()} /></label>
-          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleBulletList().run()}>• Danh sách</button>
-          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1. Danh sách</button>
-          <button type="button" className={buttonClass} onClick={() => alignContent("left")}>Trái</button>
-          <button type="button" className={buttonClass} onClick={() => alignContent("center")}>Giữa</button>
-          <button type="button" className={buttonClass} onClick={() => alignContent("right")}>Phải</button>
-          <button type="button" className={buttonClass} onClick={() => alignContent("justify")}>Đều</button>
-          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleBlockquote().run()}>Trích dẫn</button>
-          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>Khối mã</button>
-          <button type="button" className={buttonClass} onClick={addLink}>Liên kết</button>
-          <label className={`${buttonClass} cursor-pointer`} title="Chọn ảnh từ máy để chèn vào bài">{imageBusy ? "Đang nén ảnh..." : "Tải ảnh lên"}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" disabled={imageBusy} onChange={(event) => void chooseImage(event)} /></label>
-          <button type="button" className={buttonClass} onClick={addImageUrl}>Ảnh URL</button>
-          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}>Bảng</button>
-          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().setHorizontalRule().run()}>Đường kẻ</button>
-          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}>Xóa kiểu</button>
-          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().undo().run()}>↶</button>
-          <button type="button" className={buttonClass} onClick={() => editor.chain().focus().redo().run()}>↷</button>
-        </>}
-      </div>
-      {!sourceMode && editor?.isActive("table") && <div className="flex flex-wrap gap-1.5 border-b border-neutral-700 bg-neutral-950 p-2">
+        </div>
+        <div className="flex items-center rounded-lg border border-neutral-700 bg-neutral-900 p-1">
+          <ToolButton label="Chữ đậm" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16} /></ToolButton>
+          <ToolButton label="Chữ nghiêng" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={16} /></ToolButton>
+          <ToolButton label="Gạch chân" active={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}><Underline size={16} /></ToolButton>
+          <ToolButton label="Gạch ngang" active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={16} /></ToolButton>
+          <ToolButton label="Chỉ số dưới" active={editor.isActive("subscript")} onClick={() => editor.chain().focus().toggleSubscript().run()}>X₂</ToolButton>
+          <ToolButton label="Chỉ số trên" active={editor.isActive("superscript")} onClick={() => editor.chain().focus().toggleSuperscript().run()}>X²</ToolButton>
+          <label className={`${toolButtonClass} cursor-pointer`} title="Màu chữ"><span className="text-xs font-black underline decoration-amber-500 decoration-2">A</span><input type="color" aria-label="Màu chữ" className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent" onChange={(event) => editor.chain().focus().setColor(event.target.value).run()} /></label>
+          <label className={`${toolButtonClass} cursor-pointer`} title="Tô màu"><span className="text-xs font-black text-amber-400">A</span><input type="color" aria-label="Tô màu" className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent" defaultValue="#fff2a8" onChange={(event) => editor.chain().focus().setHighlight({ color: event.target.value }).run()} /></label>
+        </div>
+        <div className="flex items-center rounded-lg border border-neutral-700 bg-neutral-900 p-1">
+          <ToolButton label="Danh sách dấu chấm" active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={17} /></ToolButton>
+          <ToolButton label="Danh sách đánh số" active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={17} /></ToolButton>
+          <ToolButton label="Trích dẫn" active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}><Quote size={17} /></ToolButton>
+          <ToolButton label="Khối mã" active={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()}><Code2 size={17} /></ToolButton>
+        </div>
+        <div className="flex items-center rounded-lg border border-neutral-700 bg-neutral-900 p-1">
+          <ToolButton label="Căn trái" onClick={() => alignContent("left")}><AlignLeft size={17} /></ToolButton>
+          <ToolButton label="Căn giữa" onClick={() => alignContent("center")}><AlignCenter size={17} /></ToolButton>
+          <ToolButton label="Căn phải" onClick={() => alignContent("right")}><AlignRight size={17} /></ToolButton>
+          <ToolButton label="Căn đều" onClick={() => alignContent("justify")}><AlignJustify size={17} /></ToolButton>
+        </div>
+        <div className="flex items-center rounded-lg border border-neutral-700 bg-neutral-900 p-1">
+          <ToolButton label="Chèn liên kết" onClick={addLink}><Link2 size={17} /></ToolButton>
+          <label className={`${toolButtonClass} cursor-pointer`} title="Tải ảnh lên" aria-label="Tải ảnh lên"><ImagePlus size={17} /><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="sr-only" disabled={imageBusy} onChange={(event) => void chooseImage(event)} /></label>
+          <ToolButton label="Chèn ảnh từ URL" onClick={addImageUrl}><ImagePlus size={17} /><span className="text-[10px]">URL</span></ToolButton>
+          <ToolButton label="Chèn bảng" onClick={() => editor.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}><Table2 size={17} /></ToolButton>
+          <ToolButton label="Đường kẻ" onClick={() => editor.chain().focus().setHorizontalRule().run()}><Minus size={17} /></ToolButton>
+        </div>
+        <div className="flex items-center rounded-lg border border-neutral-700 bg-neutral-900 p-1">
+          <ToolButton label="Xóa định dạng" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}><Eraser size={17} /></ToolButton>
+          <ToolButton label="Hoàn tác" onClick={() => editor.chain().focus().undo().run()}><Undo2 size={17} /></ToolButton>
+          <ToolButton label="Làm lại" onClick={() => editor.chain().focus().redo().run()}><Redo2 size={17} /></ToolButton>
+        </div>
+      </div>}
+      {(viewMode === "write" || viewMode === "split") && editor?.isActive("table") && <div className="flex flex-wrap gap-1.5 border-b border-neutral-700 bg-neutral-950 p-2">
         <span className="px-2 py-1.5 text-xs text-neutral-400">Bảng:</span>
         <button type="button" className={buttonClass} onClick={() => editor.chain().focus().addRowAfter().run()}>Thêm hàng</button>
         <button type="button" className={buttonClass} onClick={() => editor.chain().focus().addColumnAfter().run()}>Thêm cột</button>
@@ -350,7 +374,7 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
         <button type="button" className={buttonClass} onClick={() => { setPendingImage(null); setImageError(""); }}>Hủy</button>
         <button type="button" className="rounded bg-amber-500 px-3 py-2 text-xs font-bold text-black hover:bg-amber-400" onClick={insertUploadedImage}>Chèn ảnh</button>
       </div>}
-      {!sourceMode && selectedImageWidth !== null && <div className="flex flex-wrap items-end gap-3 border-b border-neutral-700 bg-neutral-950 p-3 text-neutral-200">
+      {(viewMode === "write" || viewMode === "split") && selectedImageWidth !== null && <div className="flex flex-wrap items-end gap-3 border-b border-neutral-700 bg-neutral-950 p-3 text-neutral-200">
         <label htmlFor="selected-blog-image-width" className="space-y-1 text-xs font-semibold">Cỡ ảnh đang chọn (px)
           <input id="selected-blog-image-width" type="number" min={IMAGE_WIDTH_MIN} max={IMAGE_WIDTH_MAX} step="1" value={selectedImageWidth} onChange={(event) => { setSelectedImageWidth(event.target.value); setImageError(""); }} className="block w-40 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500" placeholder="Mặc định" />
         </label>
@@ -363,16 +387,14 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
         <button type="button" className={buttonClass} onClick={() => applySelectedImageSettings(true)}>Mặc định</button>
       </div>}
       {imageError && <p role="alert" className="border-b border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-300">{imageError}</p>}
-      <div className="grid lg:grid-cols-2">
-        <div className="h-[70vh] min-h-[420px] max-h-[720px] min-w-0 overflow-y-auto">
-          {sourceMode ? (
-            <textarea aria-label="Mã HTML bài viết" value={isHtmlBlogContent(value) ? getBlogHtml(value) : editorHtml(value)} onChange={(event) => { const next = BLOG_HTML_PREFIX + event.target.value; lastEmitted.current = next; onChangeRef.current(next); }} spellCheck={false} className="h-full min-h-[420px] w-full resize-none bg-neutral-950 p-4 font-mono text-xs leading-6 text-neutral-100 outline-none" placeholder="Dán hoặc sửa mã HTML tại đây..." />
-          ) : editor ? (
-            <div onClick={handleEditorClick} onKeyUp={() => { if (editor && tablePosition(editor) === null) selectedTableRef.current = null; }}><EditorContent editor={editor} /></div>
-          ) : <p className="p-5 text-sm text-neutral-500">Đang mở trình soạn thảo...</p>}
-        </div>
-        <div className="h-[70vh] min-h-[420px] max-h-[720px] min-w-0 overflow-y-auto border-t border-neutral-700 bg-neutral-100 p-5 text-neutral-900 dark:bg-[#1a1a1a] dark:text-white lg:border-l lg:border-t-0">{preview}</div>
-      </div>
+      {viewMode === "html" ? (
+        <textarea aria-label="Mã HTML bài viết" value={isHtmlBlogContent(value) ? getBlogHtml(value) : editorHtml(value)} onChange={(event) => { const next = BLOG_HTML_PREFIX + event.target.value; lastEmitted.current = next; onChangeRef.current(next); }} spellCheck={false} className="h-[70vh] min-h-[420px] w-full resize-y bg-neutral-950 p-5 font-mono text-sm leading-6 text-neutral-100 outline-none" placeholder="Dán hoặc sửa mã HTML tại đây..." />
+      ) : <div className={viewMode === "split" ? "grid lg:grid-cols-2" : ""}>
+        {(viewMode === "write" || viewMode === "split") && <div className="h-[70vh] min-h-[420px] max-h-[720px] min-w-0 overflow-y-auto bg-neutral-100 dark:bg-[#1a1a1a]">
+          {editor ? <div onClick={handleEditorClick} onKeyUp={() => { if (tablePosition(editor) === null) selectedTableRef.current = null; }}><EditorContent editor={editor} /></div> : <p className="p-5 text-sm text-neutral-500">Đang mở trình soạn thảo...</p>}
+        </div>}
+        {(viewMode === "preview" || viewMode === "split") && <div className={`h-[70vh] min-h-[420px] max-h-[720px] min-w-0 overflow-y-auto bg-neutral-100 p-5 text-neutral-900 dark:bg-[#1a1a1a] dark:text-white ${viewMode === "split" ? "border-t border-neutral-700 lg:border-l lg:border-t-0" : ""}`}>{preview}</div>}
+      </div>}
     </div>
   );
 }
