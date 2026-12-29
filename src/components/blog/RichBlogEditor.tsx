@@ -194,7 +194,8 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
         <button type="button" className={`${buttonClass} ${sourceMode ? "bg-neutral-700" : ""}`} onClick={() => !sourceMode && toggleSource()}>Mã HTML</button>
         {!sourceMode && <>
           <span className="mx-1 h-5 border-l border-neutral-700" />
-          <select title="Kiểu đoạn" aria-label="Kiểu đoạn" className={buttonClass} defaultValue="p" onChange={(event) => { command("formatBlock", event.target.value); event.target.value = "p"; }}>
+          <select title="Kiểu đoạn" aria-label="Kiểu đoạn" className={buttonClass} defaultValue="" onChange={(event) => { if (event.currentTarget.value) command("formatBlock", event.currentTarget.value); event.currentTarget.value = ""; }}>
+            <option value="" disabled>Kiểu đoạn</option>
             <option value="p">Đoạn văn</option>
             <option value="h1">H1</option><option value="h2">H2</option><option value="h3">H3</option>
             <option value="h4">H4</option><option value="h5">H5</option><option value="h6">H6</option>
@@ -206,7 +207,8 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
           <button type="button" className={buttonClass} title="Gạch ngang" onClick={() => command("strikeThrough")}><s>S</s></button>
           <button type="button" className={buttonClass} title="Chỉ số dưới" onClick={() => command("subscript")}>X₂</button>
           <button type="button" className={buttonClass} title="Chỉ số trên" onClick={() => command("superscript")}>X²</button>
-          <select title="Cỡ chữ" aria-label="Cỡ chữ" className={buttonClass} defaultValue="3" onChange={(event) => command("fontSize", event.target.value)}>
+          <select title="Cỡ chữ" aria-label="Cỡ chữ" className={buttonClass} defaultValue="" onChange={(event) => { if (event.currentTarget.value) command("fontSize", event.currentTarget.value); event.currentTarget.value = ""; }}>
+            <option value="" disabled>Cỡ chữ</option>
             <option value="1">Rất nhỏ</option><option value="2">Nhỏ</option><option value="3">Thường</option>
             <option value="4">Lớn</option><option value="5">Rất lớn</option><option value="6">Cực lớn</option>
           </select>
