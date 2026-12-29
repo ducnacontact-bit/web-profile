@@ -127,6 +127,7 @@ export default function BlogsTab() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [form, setForm] = useState<BlogForm>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [editorVersion, setEditorVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -196,11 +197,17 @@ export default function BlogsTab() {
     setNotice("");
   }
 
-  function startNew() {
+  function clearEditor() {
     editRequestRef.current++;
     setOpeningPost(false);
     setEditingId(null);
     setForm(emptyForm);
+    setInlineImagePending(false);
+    setEditorVersion((version) => version + 1);
+  }
+
+  function startNew() {
+    clearEditor();
     setError("");
     setNotice("");
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -290,15 +297,20 @@ export default function BlogsTab() {
       });
       const result = await readApiJson(response);
       if (!response.ok) throw new Error(result.error || "Không thể lưu bài viết.");
-      setEditingId(result.id);
-      setForm((previous) => ({
-        ...previous,
-        titleSize: result.titleSize ? String(result.titleSize) : "",
-        titleEn: result.titleEn || previous.titleEn,
-        slug: result.slug || previous.slug,
-        excerptEn: result.excerptEn || previous.excerptEn,
-        published: result.published,
-      }));
+      if (publish) {
+        clearEditor();
+        formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        setEditingId(result.id);
+        setForm((previous) => ({
+          ...previous,
+          titleSize: result.titleSize ? String(result.titleSize) : "",
+          titleEn: result.titleEn || previous.titleEn,
+          slug: result.slug || previous.slug,
+          excerptEn: result.excerptEn || previous.excerptEn,
+          published: result.published,
+        }));
+      }
       setNotice(result.published ? "Đã đăng bài viết." : "Đã lưu bản nháp.");
       if (isNewPost && page !== 1) {
         setLoading(true);
@@ -330,7 +342,7 @@ export default function BlogsTab() {
       });
       const result = await readApiJson(response);
       if (!response.ok) throw new Error(result.error || "Không thể xuất bản bài viết.");
-      if (editingId === post.id) setForm((previous) => ({ ...previous, published: true }));
+      if (editingId === post.id) clearEditor();
       await fetchPosts(page);
       setRefreshVersion((version) => version + 1);
       setNotice("Đã đăng bài viết.");
@@ -423,7 +435,7 @@ export default function BlogsTab() {
 
           <div className="space-y-2">
             <p className="block text-xs font-medium text-neutral-300">Nội dung bài viết</p>
-            <RichBlogEditor key={editingId ?? "new"} value={form.content} onChange={(value) => update("content", value)} onImagePendingChange={setInlineImagePending} preview={
+            <RichBlogEditor key={`${editingId ?? "new"}-${editorVersion}`} value={form.content} onChange={(value) => update("content", value)} onImagePendingChange={setInlineImagePending} preview={
               <div className="mx-auto max-w-[950px]">
                 <p className="mb-5 border-b border-neutral-300 pb-2 text-xs font-semibold uppercase tracking-widest text-neutral-500 dark:border-neutral-700">Xem trước bài viết</p>
                 <h3 className="break-words text-3xl font-bold leading-tight sm:text-5xl" style={form.titleSize && Number(form.titleSize) >= BLOG_TITLE_SIZE_MIN && Number(form.titleSize) <= BLOG_TITLE_SIZE_MAX ? { fontSize: `clamp(24px, 8vw, ${form.titleSize}px)` } : undefined}>{form.title.trim() || "Tiêu đề bài viết"}</h3>
