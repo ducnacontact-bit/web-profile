@@ -13,6 +13,7 @@ interface BlogPost {
   id: number;
   title: string;
   titleEn: string | null;
+  titleSize: number | null;
   excerpt: string;
   excerptEn: string | null;
   content: string | null;
@@ -79,7 +80,7 @@ export default function BlogDetail({ post }: { post: BlogPost }) {
             <time dateTime={post.createdAt} className="mt-10 block text-xs text-neutral-500">
               {new Date(post.createdAt).toLocaleDateString(lang === "VI" ? "vi-VN" : "en-US")}
             </time>
-            <h3 className="mt-3 text-3xl font-bold leading-tight sm:text-5xl">{title}</h3>
+            <h3 className="mt-3 text-3xl font-bold leading-tight sm:text-5xl" style={post.titleSize ? { fontSize: `clamp(24px, 8vw, ${post.titleSize}px)` } : undefined}>{title}</h3>
             <p className="mt-5 text-base leading-7 text-neutral-600 dark:text-neutral-400">{excerpt}</p>
             <div className="mt-9 aspect-[16/9] overflow-hidden rounded-2xl bg-neutral-200 dark:bg-neutral-800">
               <img src={post.image} alt={title} className="h-full w-full object-cover" />

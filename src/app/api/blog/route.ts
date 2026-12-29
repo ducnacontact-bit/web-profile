@@ -5,6 +5,7 @@ import { translateFieldsViToEn } from "../../../lib/auto-translate";
 import { hasBlogContent, sanitizeBlogContent } from "../../../lib/blog-html";
 import { getBlogSlugMap } from "@/lib/blog-slugs-server";
 import { BLOG_SLUG_KEY_PREFIX, blogSlugHistoryKey, blogSlugKey, slugifyBlogTitle } from "@/lib/blog-slugs";
+import { blogTitleSizeKey, parseBlogTitleSize } from "@/lib/blog-title-size";
 
 // GET: Bài công khai, lựa chọn ghim hoặc danh sách quản trị có phân trang.
 export async function GET(request: Request) {
@@ -95,6 +96,11 @@ export async function POST(request: Request) {
     const image = String(body.image ?? "").trim();
     const content = sanitizeBlogContent(String(body.content ?? "").trim());
     const published = body.published !== false;
+    const titleSize = parseBlogTitleSize(body.titleSize);
+
+    if (body.titleSize !== undefined && body.titleSize !== null && body.titleSize !== "" && titleSize === null) {
+      return NextResponse.json({ error: "Cỡ chữ tiêu đề phải từ 24 đến 80 px." }, { status: 400 });
+    }
 
     if (!title || (published && (!excerpt || !image || !hasBlogContent(content)))) {
       return NextResponse.json(
@@ -137,6 +143,9 @@ export async function POST(request: Request) {
         ? `${requestedSlug.slice(0, 88)}-${newPost.id}`
         : requestedSlug;
       await tx.setting.create({ data: { key: blogSlugKey(newPost.id), value: slug } });
+      if (titleSize !== null) {
+        await tx.setting.create({ data: { key: blogTitleSizeKey(newPost.id), value: String(titleSize) } });
+      }
       return { newPost, slug };
     });
 
@@ -144,6 +153,7 @@ export async function POST(request: Request) {
       {
         id: newPost.id,
         slug,
+        titleSize,
         titleEn: newPost.titleEn,
         excerptEn: newPost.excerptEn,
         published: newPost.published,

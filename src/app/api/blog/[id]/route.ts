@@ -6,6 +6,7 @@ import { hasBlogContent, rewriteInlineBlogImages, sanitizeBlogContent } from "..
 import { isHomePinnedBlogPost } from "@/lib/blog-pins-server";
 import { getBlogSlugMap } from "@/lib/blog-slugs-server";
 import { BLOG_SLUG_KEY_PREFIX, blogSlugHistoryKey, blogSlugKey, slugifyBlogTitle } from "@/lib/blog-slugs";
+import { blogTitleSizeKey, parseBlogTitleSize } from "@/lib/blog-title-size";
 
 async function resolveTranslation(
   currentValue: string,
@@ -38,11 +39,15 @@ export async function GET(
     if (new URL(request.url).searchParams.get("view") === "admin") {
       const authError = await requireAdmin();
       if (authError) return authError;
-      const [post, slugMap] = await Promise.all([db.blogPost.findUnique({ where: { id: postId } }), getBlogSlugMap()]);
-      return post ? NextResponse.json({ ...post, slug: slugMap.get(post.id) || "" }) : NextResponse.json({ error: "Không tìm thấy bài viết" }, { status: 404 });
+      const [post, slugMap, titleSizeSetting] = await Promise.all([
+        db.blogPost.findUnique({ where: { id: postId } }),
+        getBlogSlugMap(),
+        db.setting.findUnique({ where: { key: blogTitleSizeKey(postId) }, select: { value: true } }),
+      ]);
+      return post ? NextResponse.json({ ...post, slug: slugMap.get(post.id) || "", titleSize: parseBlogTitleSize(titleSizeSetting?.value) }) : NextResponse.json({ error: "Không tìm thấy bài viết" }, { status: 404 });
     }
 
-    const [post, slugMap] = await Promise.all([db.blogPost.findFirst({
+    const [post, slugMap, titleSizeSetting] = await Promise.all([db.blogPost.findFirst({
       where: { id: postId, published: true },
       select: {
         id: true,
@@ -54,13 +59,14 @@ export async function GET(
         contentEn: true,
         createdAt: true,
       },
-    }), getBlogSlugMap()]);
+    }), getBlogSlugMap(), db.setting.findUnique({ where: { key: blogTitleSizeKey(postId) }, select: { value: true } })]);
     if (!post) {
       return NextResponse.json({ error: "Không tìm thấy bài viết" }, { status: 404 });
     }
     return NextResponse.json({
       ...post,
       slug: slugMap.get(post.id) || "",
+      titleSize: parseBlogTitleSize(titleSizeSetting?.value),
       content: rewriteInlineBlogImages(post.content, post.id, "vi"),
       contentEn: rewriteInlineBlogImages(post.contentEn, post.id, "en"),
       image: `/api/blog/image/${post.id}`,
@@ -99,6 +105,12 @@ export async function PUT(
     }
 
     const body = await request.json();
+    const titleSize = body.titleSize === undefined
+      ? parseBlogTitleSize((await db.setting.findUnique({ where: { key: blogTitleSizeKey(id) }, select: { value: true } }))?.value)
+      : parseBlogTitleSize(body.titleSize);
+    if (body.titleSize !== undefined && body.titleSize !== null && body.titleSize !== "" && titleSize === null) {
+      return NextResponse.json({ error: "Cỡ chữ tiêu đề phải từ 24 đến 80 px." }, { status: 400 });
+    }
     const title = String(body.title ?? existingPost.title).trim();
     const excerpt = String(body.excerpt ?? existingPost.excerpt).trim();
     const image = String(body.image ?? existingPost.image).trim();
@@ -170,6 +182,17 @@ export async function PUT(
         update: { value: slug },
         create: { key: blogSlugKey(id), value: slug },
       });
+      if (body.titleSize !== undefined) {
+        if (titleSize === null) {
+          await tx.setting.deleteMany({ where: { key: blogTitleSizeKey(id) } });
+        } else {
+          await tx.setting.upsert({
+            where: { key: blogTitleSizeKey(id) },
+            update: { value: String(titleSize) },
+            create: { key: blogTitleSizeKey(id), value: String(titleSize) },
+          });
+        }
+      }
       if (slug !== previousSlug) {
         await tx.setting.upsert({
           where: { key: blogSlugHistoryKey(previousSlug) },
@@ -183,6 +206,7 @@ export async function PUT(
     return NextResponse.json({
       id: updatedPost.id,
       slug,
+      titleSize,
       titleEn: updatedPost.titleEn,
       excerptEn: updatedPost.excerptEn,
       published: updatedPost.published,
@@ -216,8 +240,9 @@ export async function DELETE(
       return NextResponse.json({ error: "Bài đang ghim trên trang chủ. Hãy thay bài ghim trước khi xóa." }, { status: 409 });
     }
 
-    await db.blogPost.delete({
-      where: { id },
+    await db.$transaction(async (tx) => {
+      await tx.blogPost.delete({ where: { id } });
+      await tx.setting.deleteMany({ where: { key: blogTitleSizeKey(id) } });
     });
 
     return NextResponse.json({

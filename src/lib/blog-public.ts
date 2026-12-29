@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { rewriteInlineBlogImages } from "@/lib/blog-html";
 import { HOME_BLOG_PINS_KEY, parseHomeBlogPins } from "@/lib/blog-pins";
 import { getBlogSlugMap } from "@/lib/blog-slugs-server";
+import { blogTitleSizeKey, parseBlogTitleSize } from "@/lib/blog-title-size";
 
 export const getPublishedPosts = cache(async () => {
   const [posts, slugMap] = await Promise.all([db.blogPost.findMany({
@@ -88,7 +89,7 @@ export const getHomeBlogPosts = cache(async () => {
 });
 
 export const getPublishedPost = cache(async (id: number) => {
-  const [post, publishedPosts] = await Promise.all([db.blogPost.findFirst({
+  const [post, publishedPosts, titleSizeSetting] = await Promise.all([db.blogPost.findFirst({
     where: { id, published: true },
     select: {
       id: true,
@@ -101,11 +102,12 @@ export const getPublishedPost = cache(async (id: number) => {
       createdAt: true,
       updatedAt: true,
     },
-  }), getPublishedPosts()]);
+  }), getPublishedPosts(), db.setting.findUnique({ where: { key: blogTitleSizeKey(id) }, select: { value: true } })]);
 
   return post && {
     ...post,
     slug: publishedPosts.find((summary) => summary.id === post.id)?.slug || "",
+    titleSize: parseBlogTitleSize(titleSizeSetting?.value),
     content: rewriteInlineBlogImages(post.content, post.id, "vi"),
     contentEn: rewriteInlineBlogImages(post.contentEn, post.id, "en"),
     image: `/api/blog/image/${post.id}`,

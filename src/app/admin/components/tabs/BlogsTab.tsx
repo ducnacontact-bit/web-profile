@@ -8,6 +8,7 @@ import RichBlogEditor from "@/components/blog/RichBlogEditor";
 import { hasBlogContent } from "@/lib/blog-html";
 import PinnedBlogsPanel from "./PinnedBlogsPanel";
 import { slugifyBlogTitle } from "@/lib/blog-slugs";
+import { BLOG_TITLE_SIZE_MAX, BLOG_TITLE_SIZE_MIN } from "@/lib/blog-title-size";
 
 interface BlogPostItem {
   id: number;
@@ -22,6 +23,7 @@ interface BlogPostItem {
 }
 
 interface BlogPostDetail extends BlogPostItem {
+  titleSize: number | null;
   content: string | null;
   contentEn: string | null;
 }
@@ -36,6 +38,7 @@ interface BlogPage {
 
 interface BlogForm {
   title: string;
+  titleSize: string;
   slug: string;
   titleEn: string;
   excerpt: string;
@@ -48,6 +51,7 @@ interface BlogForm {
 
 const emptyForm: BlogForm = {
   title: "",
+  titleSize: "",
   slug: "",
   titleEn: "",
   excerpt: "",
@@ -213,6 +217,7 @@ export default function BlogsTab() {
       setEditingId(detail.id);
       setForm({
         title: detail.title,
+        titleSize: detail.titleSize ? String(detail.titleSize) : "",
         slug: detail.slug,
         titleEn: detail.titleEn || "",
         excerpt: detail.excerpt,
@@ -288,6 +293,7 @@ export default function BlogsTab() {
       setEditingId(result.id);
       setForm((previous) => ({
         ...previous,
+        titleSize: result.titleSize ? String(result.titleSize) : "",
         titleEn: result.titleEn || previous.titleEn,
         slug: result.slug || previous.slug,
         excerptEn: result.excerptEn || previous.excerptEn,
@@ -382,6 +388,15 @@ export default function BlogsTab() {
             <label className="space-y-1.5 text-xs font-medium text-neutral-300">Mô tả ngắn
               <textarea value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} rows={2} className={inputClass} placeholder="Tóm tắt nội dung hiển thị trong danh sách" />
             </label>
+          </div>
+
+          <div className="rounded-xl border border-neutral-700 bg-neutral-900 p-4">
+            <label htmlFor="blog-title-size" className="block text-xs font-medium text-neutral-300">Cỡ chữ tiêu đề bài viết (px)</label>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <div className="w-36"><input id="blog-title-size" type="number" min={BLOG_TITLE_SIZE_MIN} max={BLOG_TITLE_SIZE_MAX} step="1" value={form.titleSize} onChange={(event) => update("titleSize", event.target.value)} placeholder="Mặc định" className={inputClass} /></div>
+              <span className="text-xs text-neutral-500">Từ {BLOG_TITLE_SIZE_MIN} đến {BLOG_TITLE_SIZE_MAX} px. Để trống để dùng cỡ mặc định.</span>
+            </div>
+            <p className="mt-4 border-t border-neutral-700 pt-4 font-bold leading-tight text-white" style={form.titleSize && Number(form.titleSize) >= BLOG_TITLE_SIZE_MIN && Number(form.titleSize) <= BLOG_TITLE_SIZE_MAX ? { fontSize: `clamp(24px, 8vw, ${form.titleSize}px)` } : { fontSize: "clamp(30px, 5vw, 48px)" }}>{form.title.trim() || "Xem trước tiêu đề bài viết"}</p>
           </div>
 
           <label className="block space-y-1.5 text-xs font-medium text-neutral-300">Đường dẫn SEO
