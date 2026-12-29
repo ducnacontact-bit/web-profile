@@ -3,8 +3,28 @@ import { revalidatePath } from "next/cache";
 import { db } from "../../../lib/db";
 import { requireAdmin } from "../../../lib/admin-auth";
 import { translateViToEn } from "../../../lib/auto-translate";
+import type { HeroSection } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
+
+function adminHeroResponse(hero: HeroSection) {
+  const { darkBgUrl, lightBgUrl, ...details } = hero;
+  const version = hero.updatedAt.getTime();
+  const darkEmbedded = darkBgUrl?.trim().startsWith("data:image/") ?? false;
+  const lightEmbedded = lightBgUrl?.trim().startsWith("data:image/") ?? false;
+
+  return {
+    ...details,
+    darkBgUrl: darkEmbedded ? "" : darkBgUrl || "",
+    lightBgUrl: lightEmbedded ? "" : lightBgUrl || "",
+    darkBgPreview: darkEmbedded
+      ? `/api/hero/background?theme=dark&v=${version}`
+      : darkBgUrl || "",
+    lightBgPreview: lightEmbedded
+      ? `/api/hero/background?theme=light&v=${version}`
+      : lightBgUrl || "",
+  };
+}
 
 export async function GET(request: Request) {
   try {
@@ -41,7 +61,7 @@ export async function GET(request: Request) {
         },
       });
     }
-    return NextResponse.json(hero);
+    return NextResponse.json(adminHeroResponse(hero));
   } catch {
     return NextResponse.json({ error: "Lỗi tải dữ liệu" }, { status: 500 });
   }
@@ -56,7 +76,24 @@ export async function POST(request: Request) {
     const { greeting, roles, description, socials, darkBgUrl, lightBgUrl } =
       body;
 
-    const existingHero = await db.heroSection.findFirst();
+    if (typeof greeting !== "string" || typeof roles !== "string" ||
+      typeof description !== "string" ||
+      (darkBgUrl !== undefined && typeof darkBgUrl !== "string") ||
+      (lightBgUrl !== undefined && typeof lightBgUrl !== "string")) {
+      return NextResponse.json({ error: "Dữ liệu Hero không hợp lệ." }, { status: 400 });
+    }
+
+    const existingHero = await db.heroSection.findFirst({
+      select: {
+        id: true,
+        greeting: true,
+        greetingEn: true,
+        roles: true,
+        rolesEn: true,
+        description: true,
+        descriptionEn: true,
+      },
+    });
 
     const greetingEn =
       !existingHero ||
@@ -86,8 +123,8 @@ export async function POST(request: Request) {
       descriptionEn,
       socials:
         typeof socials === "string" ? socials : JSON.stringify(socials || []),
-      darkBgUrl,
-      lightBgUrl,
+      ...(darkBgUrl !== undefined ? { darkBgUrl } : {}),
+      ...(lightBgUrl !== undefined ? { lightBgUrl } : {}),
     };
 
     const hero = existingHero
@@ -102,7 +139,7 @@ export async function POST(request: Request) {
     revalidatePath("/");
     revalidatePath("/admin");
 
-    return NextResponse.json(hero);
+    return NextResponse.json(adminHeroResponse(hero));
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Không thể cập nhật" }, { status: 500 });
