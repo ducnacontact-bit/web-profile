@@ -14,6 +14,7 @@ import {
   Menu,
   Mail,
   Image as ImageIcon,
+  Palette,
   Shield,
   X,
 } from "lucide-react";
@@ -56,6 +57,7 @@ export default function AdminSidebar({
   const systemItemsList = [
     { id: "messages", label: "Tin nhắn", icon: Mail, badge: messageCount },
     { id: "logo", label: "Cấu hình Logo", icon: ImageIcon },
+    { id: "appearance", label: "Giao diện mặc định", icon: Palette },
     { id: "admin-users", label: "Kiểm soát Tài khoản", icon: Shield },
   ];
 

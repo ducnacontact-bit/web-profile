@@ -18,6 +18,7 @@ import ContactTab from "@/app/admin/components/tabs/ContactTab";
 import NavbarTab from "@/app/admin/components/tabs/NavbarTab";
 import MessagesTab from "@/app/admin/components/tabs/MessagesTab";
 import LogoTab from "@/app/admin/components/tabs/LogoTab";
+import AppearanceDefaultsTab from "@/app/admin/components/tabs/AppearanceDefaultsTab";
 import AdminUsersTab from "@/app/admin/components/tabs/AdminUsersTab";
 
 export default function AdminDashboardPage() {
@@ -272,6 +273,7 @@ export default function AdminDashboardPage() {
               onSave={(data) => setLogoData(data)}
             />
           )}
+          {activeTab === "appearance" && <AppearanceDefaultsTab />}
           {activeTab === "admin-users" && <AdminUsersTab />}
         </main>
       </div>

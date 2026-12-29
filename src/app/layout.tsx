@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
+import { cookies } from "next/headers";
 import "./globals.css";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { SITE_URL } from "@/lib/site";
+import { db } from "@/lib/db";
+import { DEFAULT_LANGUAGE_KEY, DEFAULT_THEME_KEY, LANGUAGE_COOKIE, THEME_COOKIE, parseSiteLanguage, parseSiteTheme } from "@/lib/site-preferences";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -28,15 +31,30 @@ export const metadata: Metadata = {
     apple: "/apple-icon.png",
   },
 };
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  let defaultLanguage = "VI";
+  let defaultTheme = "dark";
+  try {
+    const settings = await db.setting.findMany({
+      where: { key: { in: [DEFAULT_LANGUAGE_KEY, DEFAULT_THEME_KEY] } },
+      select: { key: true, value: true },
+    });
+    defaultLanguage = settings.find((setting) => setting.key === DEFAULT_LANGUAGE_KEY)?.value || "VI";
+    defaultTheme = settings.find((setting) => setting.key === DEFAULT_THEME_KEY)?.value || "dark";
+  } catch (error) {
+    console.error("Could not load site appearance defaults:", error);
+  }
+  const language = parseSiteLanguage(cookieStore.get(LANGUAGE_COOKIE)?.value || defaultLanguage);
+  const theme = parseSiteTheme(cookieStore.get(THEME_COOKIE)?.value || defaultTheme);
   return (
-    <html lang="vi" className="dark">
+    <html lang={language.toLowerCase()} className={theme === "dark" ? "dark" : "light"}>
       <body className={poppins.className}>
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider initialLang={language} initialTheme={theme} hasLanguageCookie={Boolean(cookieStore.get(LANGUAGE_COOKIE))}>{children}</LanguageProvider>
       </body>
     </html>
   );

@@ -81,11 +81,11 @@ function getNavHref(url: string): string {
 }
 
 export default function Header() {
-  const { lang: language, toggleLang: toggleLanguage } = useLanguage();
+  const { lang: language, toggleLang: toggleLanguage, theme, toggleTheme } = useLanguage();
   const [scrolled, setScrolled] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [navItems, setNavItems] = useState<NavbarItem[]>([]);
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const isDarkMode = theme === "dark";
 
   const [logoConfig, setLogoConfig] = useState({
     logo_dark: "/logo.png",
@@ -124,13 +124,6 @@ export default function Header() {
     handleScroll();
     window.addEventListener("scroll", handleScroll);
 
-    const root = document.documentElement;
-    const darkMode = !root.classList.contains("light");
-    if (darkMode) {
-      root.classList.add("dark");
-    }
-    const themeTimer = window.setTimeout(() => setIsDarkMode(darkMode), 0);
-
     fetchSettings();
     window.addEventListener("logoChanged", fetchSettings);
 
@@ -145,24 +138,10 @@ export default function Header() {
       .catch((err) => console.error("Lỗi tải menu navbar:", err));
 
     return () => {
-      window.clearTimeout(themeTimer);
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("logoChanged", fetchSettings);
     };
   }, []);
-
-  const toggleTheme = () => {
-    const newMode = !isDarkMode;
-    setIsDarkMode(newMode);
-    const root = document.documentElement;
-    if (newMode) {
-      root.classList.add("dark");
-      root.classList.remove("light");
-    } else {
-      root.classList.remove("dark");
-      root.classList.add("light");
-    }
-  };
 
   const toggleMobileSubmenu = (id: number) => {
     setOpenMobileMenus((prev) => ({
