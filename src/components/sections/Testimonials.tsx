@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Trophy, Heart, Briefcase, Award, Quote } from "lucide-react";
+import { Trophy, Heart, Briefcase, Award, Coffee, Users, Star, Code2, Quote } from "lucide-react";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
+import { DEFAULT_STATS, displayStats, type SiteStat, type StatIconName } from "@/lib/site-stats";
 
 interface TestimonialItem {
   id: number;
@@ -20,25 +21,15 @@ const uiText = {
     sectionTitle: "Đánh Giá Khách Hàng",
     emptyTestimonials: "Đang cập nhật đánh giá từ khách hàng...",
     fetchError: "Lỗi tải testimonials:",
-    stats: [
-      { id: 1, label: "Tách Trà", value: "1200" },
-      { id: 2, label: "Khách Hàng Hài Lòng", value: "1080" },
-      { id: 3, label: "Dự Án Hoàn Thành", value: "1170" },
-      { id: 4, label: "Giải Thưởng Đạt Được", value: "750" },
-    ],
   },
   EN: {
     sectionTitle: "Testimonials",
     emptyTestimonials: "Updating client testimonials...",
     fetchError: "Failed to load testimonials:",
-    stats: [
-      { id: 1, label: "Cup of Tea", value: "1200" },
-      { id: 2, label: "Happy Client", value: "1080" },
-      { id: 3, label: "Project Complete", value: "1170" },
-      { id: 4, label: "Awards Win", value: "750" },
-    ],
   },
 };
+
+const statIconComponents = { Trophy, Heart, Briefcase, Award, Coffee, Users, Star, Code2 };
 
 function getLocalizedText(
   viText: string | null | undefined,
@@ -57,6 +48,7 @@ export default function Testimonials() {
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [testimonials, setTestimonials] = useState<TestimonialItem[]>([]);
+  const [stats, setStats] = useState<SiteStat[]>(displayStats([]));
   const [isMobileView, setIsMobileView] = useState(false);
 
   useEffect(() => {
@@ -79,47 +71,34 @@ export default function Testimonials() {
       .catch((err) => console.error(t.fetchError, err));
   }, [t.fetchError]);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/stats", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && Array.isArray(data)) setStats(displayStats(data));
+      })
+      .catch((error) => console.error("Failed to load stats:", error));
+    return () => { active = false; };
+  }, []);
+
   const visibleCards = isMobileView ? 1 : 2;
   const maxIndex = Math.max(0, testimonials.length - visibleCards);
-
-  useEffect(() => {
-    if (currentIndex > maxIndex) {
-      setCurrentIndex(maxIndex);
-    }
-  }, [currentIndex, maxIndex]);
-
-  const statIcons = [
-    <Trophy
-      key={1}
-      className="w-4 h-4 sm:w-5 sm:h-5 text-neutral-900 dark:text-white"
-    />,
-    <Heart
-      key={2}
-      className="w-4 h-4 sm:w-5 sm:h-5 text-neutral-900 dark:text-white"
-    />,
-    <Briefcase
-      key={3}
-      className="w-4 h-4 sm:w-5 sm:h-5 text-neutral-900 dark:text-white"
-    />,
-    <Award
-      key={4}
-      className="w-4 h-4 sm:w-5 sm:h-5 text-neutral-900 dark:text-white"
-    />,
-  ];
+  const visibleIndex = Math.min(currentIndex, maxIndex);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleDragEnd = (_e: any, info: any) => {
     const threshold = 50;
-    if (info.offset.x > threshold && currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
-    } else if (info.offset.x < -threshold && currentIndex < maxIndex) {
-      setCurrentIndex(currentIndex + 1);
+    if (info.offset.x > threshold && visibleIndex > 0) {
+      setCurrentIndex(visibleIndex - 1);
+    } else if (info.offset.x < -threshold && visibleIndex < maxIndex) {
+      setCurrentIndex(visibleIndex + 1);
     }
   };
 
   const slideOffset = isMobileView
-    ? `calc(${currentIndex} * (-100% - 24px))`
-    : `calc(${currentIndex} * (-50% - 12px))`;
+    ? `calc(${visibleIndex} * (-100% - 24px))`
+    : `calc(${visibleIndex} * (-50% - 12px))`;
 
   return (
     <section
@@ -217,7 +196,7 @@ export default function Testimonials() {
                     onClick={() => setCurrentIndex(idx)}
                     aria-label={`Slide ${idx + 1}`}
                     className={`h-2 rounded-full cursor-pointer transition-all ${
-                      currentIndex === idx
+                      visibleIndex === idx
                         ? "bg-neutral-900 dark:bg-white w-5"
                         : "bg-neutral-400/50 dark:bg-white/30 w-2"
                     }`}
@@ -229,22 +208,26 @@ export default function Testimonials() {
         )}
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 pt-8 sm:pt-10 border-t border-neutral-300 dark:border-white/10 transition-colors duration-300">
-          {t.stats.map((stat, idx) => (
-            <div
-              key={stat.id}
+          {stats.map((stat, idx) => {
+            const iconName = stat.iconName in statIconComponents
+              ? stat.iconName as StatIconName
+              : DEFAULT_STATS[idx].iconName as StatIconName;
+            const StatIcon = statIconComponents[iconName];
+            return <div
+              key={idx}
               className="flex flex-col items-center text-center group cursor-pointer"
             >
               <div className="mb-2.5 sm:mb-3 p-2 sm:p-2.5 bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 group-hover:border-neutral-400 dark:group-hover:border-white/20 transition-colors duration-300 shadow-sm rounded-xl">
-                {statIcons[idx]}
+                <StatIcon className="w-4 h-4 sm:w-5 sm:h-5 text-neutral-900 dark:text-white" />
               </div>
               <h4 className="text-[11px] sm:text-sm font-bold text-neutral-500 dark:text-gray-400 tracking-wide mb-1">
-                {stat.label}
+                {getLocalizedText(stat.label, stat.labelEn, lang)}
               </h4>
               <span className="text-lg sm:text-2xl font-extrabold text-neutral-900 dark:text-white">
                 {stat.value}
               </span>
-            </div>
-          ))}
+            </div>;
+          })}
         </div>
       </div>
     </section>

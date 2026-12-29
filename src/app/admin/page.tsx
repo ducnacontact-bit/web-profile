@@ -42,17 +42,6 @@ export default function AdminDashboardPage() {
     },
   ]);
 
-  const [testimonials, setTestimonials] = useState([
-    {
-      id: 1,
-      name: "John Doe",
-      role: "Product Manager",
-      company: "TechCorp",
-      content: "Làm việc rất chuyên nghiệp và hoàn thành sản phẩm đúng hạn!",
-      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb",
-    },
-  ]);
-
   const [resumes, setResumes] = useState([
     {
       id: 1,
@@ -145,8 +134,6 @@ export default function AdminDashboardPage() {
 
   const handleDeleteProject = (id: number) =>
     setProjects(projects.filter((p) => p.id !== id));
-  const handleDeleteTestimonial = (id: number) =>
-    setTestimonials(testimonials.filter((t) => t.id !== id));
   const handleDeleteResume = (id: number) =>
     setResumes(resumes.filter((r) => r.id !== id));
   const handleDeleteService = (id: number) =>
@@ -228,13 +215,7 @@ export default function AdminDashboardPage() {
               onDelete={handleDeleteService}
             />
           )}
-          {activeTab === "testimonials" && (
-            <TestimonialsTab
-              testimonials={testimonials}
-              onOpenModal={() => alert("Mở Modal Thêm Testimonial")}
-              onDelete={handleDeleteTestimonial}
-            />
-          )}
+          {activeTab === "testimonials" && <TestimonialsTab />}
           {activeTab === "blogs" && <BlogsTab />}
           {activeTab === "categories" && (
             <CategoriesTab

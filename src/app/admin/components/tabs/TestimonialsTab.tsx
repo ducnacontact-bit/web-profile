@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Plus, Trash2, Edit, Save, X, Upload } from "lucide-react";
+import StatsEditor from "./StatsEditor";
 
 interface TestimonialItem {
   id: number;
@@ -37,7 +38,14 @@ export default function TestimonialsTab() {
   };
 
   useEffect(() => {
-    fetchTestimonials();
+    let active = true;
+    fetch("/api/testimonials")
+      .then((response) => response.json())
+      .then((data) => {
+        if (active && Array.isArray(data)) setTestimonials(data);
+      })
+      .catch((error) => console.error("Lỗi tải danh sách Testimonials:", error));
+    return () => { active = false; };
   }, []);
 
   // Xử lý upload ảnh qua Base64
@@ -151,6 +159,8 @@ export default function TestimonialsTab() {
           trên portfolio.
         </p>
       </div>
+
+      <StatsEditor />
 
       {/* Form Thêm / Sửa */}
       <form
