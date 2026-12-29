@@ -9,11 +9,16 @@ import Blog from "../components/sections/Blog";
 import Contact from "../components/sections/Contact";
 import Footer from "../components/layout/Footer";
 import { getHomeBlogPosts } from "@/lib/blog-public";
+import { db } from "@/lib/db";
+import { TESTIMONIALS_ENABLED_KEY, testimonialsEnabled } from "@/lib/site-preferences";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const homeBlogPosts = await getHomeBlogPosts();
+  const [homeBlogPosts, testimonialsSetting] = await Promise.all([
+    getHomeBlogPosts(),
+    db.setting.findUnique({ where: { key: TESTIMONIALS_ENABLED_KEY }, select: { value: true } }),
+  ]);
   return (
     <>
       <Header />
@@ -24,7 +29,7 @@ export default async function Home() {
         <LatestProjects />
         {/* Nền nhạt: bg-[#161616] */}
         <Resume /> {/* Nền đậm: bg-[#111] */}
-        <Testimonials /> {/* Nền nhạt: bg-[#161616] */}
+        {testimonialsEnabled(testimonialsSetting?.value) && <Testimonials />}
         <Blog posts={homeBlogPosts} /> {/* Nền đậm: bg-[#111] */}
         <Contact /> {/* Nền nhạt: bg-[#161616] */}
       </main>

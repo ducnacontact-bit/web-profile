@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Plus, Trash2, Edit, Save, X, Upload } from "lucide-react";
 import StatsEditor from "./StatsEditor";
+import TestimonialsVisibility from "./TestimonialsVisibility";
 
 interface TestimonialItem {
   id: number;
@@ -160,6 +161,7 @@ export default function TestimonialsTab() {
         </p>
       </div>
 
+      <TestimonialsVisibility />
       <StatsEditor />
 
       {/* Form Thêm / Sửa */}
