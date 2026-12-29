@@ -196,13 +196,13 @@ export default function Header() {
                       {hasChildren && (
                         <ChevronDown
                           size={14}
-                          className="ml-1.5 transition-transform duration-300 group-hover:rotate-180 text-neutral-700 dark:text-neutral-400 shrink-0"
+                          className="ml-1.5 transition-transform duration-300 group-hover:rotate-180 group-focus-within:rotate-180 text-neutral-700 dark:text-neutral-400 shrink-0"
                         />
                       )}
                     </a>
 
                     {hasChildren && (
-                      <div className="absolute left-1/2 -translate-x-1/2 top-full pt-2 hidden w-72 lg:w-[320px] max-w-[calc(100vw-2rem)] group-hover:block transition-all">
+                      <div className="absolute left-1/2 -translate-x-1/2 top-full pt-2 hidden w-72 lg:w-[320px] max-w-[calc(100vw-2rem)] group-hover:block group-focus-within:block transition-all">
                         <div className="relative rounded-xl bg-neutral-100 dark:bg-[#121215] border border-neutral-300 dark:border-white/10 p-2.5 shadow-xl backdrop-blur-2xl">
                           <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-neutral-100 dark:bg-[#121215] border-t border-l border-neutral-300 dark:border-white/10" />
 

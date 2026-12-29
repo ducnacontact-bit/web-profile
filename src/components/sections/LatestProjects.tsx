@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ExternalLink } from "lucide-react";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
+import { publicImageSrc, publicImageSrcSet } from "@/lib/responsive-public-image";
 
 interface ProjectItem {
   id: number;
@@ -90,7 +91,7 @@ export default function LatestProjects() {
   );
 
   useEffect(() => {
-    fetch("/api/projects", { cache: "no-store" })
+    fetch("/api/projects?view=public", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
@@ -116,11 +117,7 @@ export default function LatestProjects() {
     return ["ALL WORK", ...categoriesFromData];
   }, [projects]);
 
-  useEffect(() => {
-    if (!dynamicCategoryKeys.includes(activeFilter)) {
-      setActiveFilter("ALL WORK");
-    }
-  }, [dynamicCategoryKeys, activeFilter]);
+  const currentFilter = dynamicCategoryKeys.includes(activeFilter) ? activeFilter : "ALL WORK";
 
   const getCategoryTabLabel = (catKey: string) => {
     if (catKey === "ALL WORK") {
@@ -135,9 +132,9 @@ export default function LatestProjects() {
   };
 
   const filteredProjects = useMemo(() => {
-    if (activeFilter === "ALL WORK") return projects;
-    return projects.filter((p) => p.category?.trim() === activeFilter);
-  }, [activeFilter, projects]);
+    if (currentFilter === "ALL WORK") return projects;
+    return projects.filter((p) => p.category?.trim() === currentFilter);
+  }, [currentFilter, projects]);
 
   return (
     <section
@@ -169,7 +166,7 @@ export default function LatestProjects() {
               key={catKey}
               onClick={() => setActiveFilter(catKey)}
               className={`cursor-pointer transition-colors duration-300 pb-1 border-b-2 ${
-                activeFilter === catKey
+                currentFilter === catKey
                   ? "text-neutral-900 border-neutral-900 dark:text-white dark:border-white"
                   : "border-transparent hover:text-neutral-900 dark:hover:text-gray-200"
               }`}
@@ -206,12 +203,27 @@ export default function LatestProjects() {
                   transition={{ duration: 0.5, delay: index * 0.05 }}
                   key={project.id}
                   onClick={() => setSelectedProjectId(project.id)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={projectTitle}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setSelectedProjectId(project.id);
+                    }
+                  }}
                   className={`relative overflow-hidden bg-neutral-100 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 cursor-pointer group max-sm:!col-span-1 ${
                     project.span || "col-span-1 row-span-1"
                   }`}
                 >
                   <img
-                    src={project.image}
+                    src={publicImageSrc(project.image, 640)}
+                    srcSet={publicImageSrcSet(project.image, [320, 480, 640, 960, 1280])}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 66vw"
+                    width={640}
+                    height={480}
+                    loading="lazy"
+                    decoding="async"
                     alt={projectTitle}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
@@ -243,6 +255,7 @@ export default function LatestProjects() {
             >
               <button
                 onClick={() => setSelectedProjectId(null)}
+                aria-label={t.closeButton}
                 className="absolute top-4 right-4 z-20 bg-neutral-200 dark:bg-black/50 p-2 rounded-full text-neutral-700 dark:text-gray-300 hover:text-neutral-900 dark:hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -250,7 +263,12 @@ export default function LatestProjects() {
 
               <div className="h-56 sm:h-64 md:h-full w-full bg-neutral-200 dark:bg-black">
                 <img
-                  src={modalProject.image}
+                  src={publicImageSrc(modalProject.image, 960)}
+                  srcSet={publicImageSrcSet(modalProject.image, [480, 640, 960, 1280])}
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  width={960}
+                  height={720}
+                  decoding="async"
                   alt={getLocalizedText(
                     modalProject.title,
                     modalProject.titleEn,

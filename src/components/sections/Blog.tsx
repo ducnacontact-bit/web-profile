@@ -118,8 +118,14 @@ export default function Blog({ posts }: { posts: BlogPostItem[] }) {
             <div>
               <div className="w-full h-48 sm:h-64 overflow-hidden relative">
                 <img
-                  src={mainPost.image}
+                  src={`${mainPost.image}?w=640`}
+                  srcSet={`${mainPost.image}?w=320 320w, ${mainPost.image}?w=480 480w, ${mainPost.image}?w=640 640w, ${mainPost.image}?w=960 960w`}
+                  sizes="(max-width: 1024px) 100vw, 42vw"
                   alt={mainPostTitle}
+                  width={980}
+                  height={556}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                 />
               </div>
@@ -188,8 +194,14 @@ export default function Blog({ posts }: { posts: BlogPostItem[] }) {
                   >
                     <div className="sm:w-2/5 h-44 sm:h-auto overflow-hidden relative flex-shrink-0">
                       <img
-                        src={post.image}
+                        src={`${post.image}?w=480`}
+                        srcSet={`${post.image}?w=320 320w, ${post.image}?w=480 480w, ${post.image}?w=640 640w, ${post.image}?w=960 960w`}
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 40vw, 24vw"
                         alt={postTitle}
+                        width={640}
+                        height={360}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                       />
                     </div>

@@ -83,7 +83,16 @@ export default function BlogDetail({ post }: { post: BlogPost }) {
             <h3 className="mt-3 text-3xl font-bold leading-tight sm:text-5xl" style={post.titleSize ? { fontSize: `clamp(24px, 8vw, ${post.titleSize}px)` } : undefined}>{title}</h3>
             <p className="mt-5 text-base leading-7 text-neutral-600 dark:text-neutral-400">{excerpt}</p>
             <div className="mt-9 aspect-[16/9] overflow-hidden rounded-2xl bg-neutral-200 dark:bg-neutral-800">
-              <img src={post.image} alt={title} className="h-full w-full object-cover" />
+              <img
+                src={`${post.image}?w=960`}
+                srcSet={`${post.image}?w=480 480w, ${post.image}?w=640 640w, ${post.image}?w=960 960w, ${post.image}?w=1400 1400w`}
+                sizes="(max-width: 980px) 100vw, 950px"
+                width={950}
+                height={534}
+                fetchPriority="high"
+                alt={title}
+                className="h-full w-full object-cover"
+              />
             </div>
             <div className="mt-10">
               {translating ? <p role="status" className="text-sm text-neutral-500">Đang dịch nội dung bài viết...</p> : <BlogContent content={content || excerpt || ""} />}

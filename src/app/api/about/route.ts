@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { db } from "../../../lib/db";
 import { requireAdmin } from "../../../lib/admin-auth";
 import { translateFieldsViToEn } from "../../../lib/auto-translate";
+import { publicImageUrl } from "@/lib/public-image";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     let about = await db.aboutSection.findFirst();
     if (!about) {
@@ -21,8 +22,14 @@ export async function GET() {
         },
       });
     }
+    if (new URL(request.url).searchParams.get("view") === "public") {
+      return NextResponse.json({
+        ...about,
+        image: publicImageUrl(about.image, "/api/about/image", about.updatedAt),
+      });
+    }
     return NextResponse.json(about);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { error: "Lỗi tải dữ liệu About" },
       { status: 500 },

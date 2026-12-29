@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
+import { publicImageSrc, publicImageSrcSet } from "@/lib/responsive-public-image";
 
 interface AboutData {
   image?: string;
@@ -77,7 +78,7 @@ export default function About() {
   useEffect(() => {
     let active = true;
 
-    fetch("/api/about", { cache: "no-store" })
+    fetch("/api/about?view=public", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
@@ -161,7 +162,13 @@ export default function About() {
                 <div className="h-full w-full animate-pulse rounded-full bg-neutral-300/80 dark:bg-neutral-800/80" />
               ) : (
                 <img
-                  src={avatarSrc}
+                  src={publicImageSrc(avatarSrc, 480)}
+                  srcSet={publicImageSrcSet(avatarSrc, [320, 480, 640])}
+                  sizes="(max-width: 640px) 260px, 330px"
+                  width={330}
+                  height={330}
+                  loading="lazy"
+                  decoding="async"
                   alt="Đức Nguyễn"
                   className="h-full w-full object-cover object-top"
                 />

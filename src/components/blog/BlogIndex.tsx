@@ -45,13 +45,23 @@ export default function BlogIndex({ posts, page, totalPages }: { posts: BlogSumm
           <p className="text-sm text-neutral-500">{lang === "VI" ? "Chưa có bài viết nào." : "No posts yet."}</p>
         ) : (
           <div className={posts.length < 3 ? "flex flex-wrap justify-center gap-5" : "grid gap-5 sm:grid-cols-2 lg:grid-cols-3"}>
-            {posts.map((post) => {
+            {posts.map((post, index) => {
               const title = lang === "EN" && post.titleEn?.trim() ? post.titleEn : post.title;
               const excerpt = lang === "EN" && post.excerptEn?.trim() ? post.excerptEn : post.excerpt;
               return (
                 <Link key={post.id} href={`/blog/${post.slug}`} className={`group overflow-hidden rounded-2xl border border-neutral-300 bg-white shadow-sm transition-colors hover:border-neutral-500 dark:border-white/10 dark:bg-[#191919] dark:hover:border-white/30 ${posts.length < 3 ? "w-full max-w-sm sm:w-[calc(50%-0.625rem)] lg:w-[calc((100%-2.5rem)/3)]" : ""}`}>
                   <div className="aspect-[16/10] overflow-hidden bg-neutral-200 dark:bg-neutral-800">
-                    <img src={post.image} alt={title} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                    <img
+                      src={`${post.image}?w=640`}
+                      srcSet={`${post.image}?w=320 320w, ${post.image}?w=480 480w, ${post.image}?w=640 640w, ${post.image}?w=960 960w`}
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      width={640}
+                      height={400}
+                      loading={index === 0 ? "eager" : "lazy"}
+                      decoding="async"
+                      alt={title}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
                   </div>
                   <div className="p-5">
                     <time dateTime={post.createdAt} className="text-xs text-neutral-500">

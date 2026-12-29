@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { db } from "@/lib/db";
+import { publicImageWidth } from "@/lib/public-image";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export async function GET(
   if (!Number.isSafeInteger(postId) || postId < 1) {
     return new Response(null, { status: 400 });
   }
+  const width = publicImageWidth(request, [320, 480, 640, 960, 1400], 1400);
 
   try {
     const version = await db.blogPost.findFirst({
@@ -21,7 +23,7 @@ export async function GET(
     });
     if (!version) return new Response(null, { status: 404 });
 
-    const etag = `W/"blog-image-${postId}-${version.updatedAt.getTime()}"`;
+    const etag = `W/"blog-image-${postId}-${width}-${version.updatedAt.getTime()}"`;
     const cacheHeaders = { "Cache-Control": "public, max-age=60, must-revalidate", ETag: etag };
     if (request.headers.get("if-none-match") === etag) {
       return new Response(null, { status: 304, headers: cacheHeaders });
@@ -41,7 +43,7 @@ export async function GET(
       let contentType = dataUrl[1];
       try {
         output = await sharp(original)
-          .resize({ width: 1400, withoutEnlargement: true })
+          .resize({ width, withoutEnlargement: true })
           .webp({ quality: 75 })
           .toBuffer();
         contentType = "image/webp";
