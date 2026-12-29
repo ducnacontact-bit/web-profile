@@ -396,7 +396,6 @@ export default function BlogsTab() {
               <div className="w-36"><input id="blog-title-size" type="number" min={BLOG_TITLE_SIZE_MIN} max={BLOG_TITLE_SIZE_MAX} step="1" value={form.titleSize} onChange={(event) => update("titleSize", event.target.value)} placeholder="Mặc định" className={inputClass} /></div>
               <span className="text-xs text-neutral-500">Từ {BLOG_TITLE_SIZE_MIN} đến {BLOG_TITLE_SIZE_MAX} px. Để trống để dùng cỡ mặc định.</span>
             </div>
-            <p className="mt-4 border-t border-neutral-700 pt-4 font-bold leading-tight text-white" style={form.titleSize && Number(form.titleSize) >= BLOG_TITLE_SIZE_MIN && Number(form.titleSize) <= BLOG_TITLE_SIZE_MAX ? { fontSize: `clamp(24px, 8vw, ${form.titleSize}px)` } : { fontSize: "clamp(30px, 5vw, 48px)" }}>{form.title.trim() || "Xem trước tiêu đề bài viết"}</p>
           </div>
 
           <label className="block space-y-1.5 text-xs font-medium text-neutral-300">Đường dẫn SEO
@@ -406,14 +405,6 @@ export default function BlogsTab() {
             </div>
             <span className="block text-xs font-normal text-neutral-500">Tự tạo từ tiêu đề; bạn có thể sửa. Khi đổi đường dẫn, link cũ sẽ chuyển sang link mới.</span>
           </label>
-
-          <div className="rounded-xl border border-neutral-700 bg-neutral-900 p-4">
-            <p className="text-xs font-semibold text-neutral-400">Xem trước kết quả tìm kiếm</p>
-            <p className="mt-3 truncate text-xs text-emerald-400">www.ducngx.online/blog/{form.slug.trim() || (form.title.trim() ? slugifyBlogTitle(form.title) : "ten-bai-viet")}</p>
-            <p className="mt-1 line-clamp-2 text-base font-medium text-blue-400">{form.title.trim() || "Tiêu đề bài viết"}</p>
-            <p className="mt-1 line-clamp-2 text-xs leading-5 text-neutral-400">{form.excerpt.trim() || "Mô tả ngắn của bài viết sẽ xuất hiện ở đây."}</p>
-            <p className="mt-3 text-xs text-neutral-500">Tiêu đề và mô tả này được dùng trong thẻ SEO và khi chia sẻ bài viết. Hãy viết rõ chủ đề chính của bài.</p>
-          </div>
 
           <div className="grid gap-4 lg:grid-cols-[1fr_180px]">
             <div className="space-y-2">
@@ -433,10 +424,15 @@ export default function BlogsTab() {
           <div className="space-y-2">
             <p className="block text-xs font-medium text-neutral-300">Nội dung bài viết</p>
             <RichBlogEditor key={editingId ?? "new"} value={form.content} onChange={(value) => update("content", value)} onImagePendingChange={setInlineImagePending} preview={
-              <>
-                <p className="mb-4 border-b border-neutral-300 pb-2 text-xs font-semibold uppercase tracking-widest text-neutral-500 dark:border-neutral-700">Xem trước bài viết</p>
-                {form.content.trim() ? <BlogContent content={form.content} /> : <p className="text-xs text-neutral-500">Nội dung sẽ hiện ở đây khi bạn viết.</p>}
-              </>
+              <div className="mx-auto max-w-[950px]">
+                <p className="mb-5 border-b border-neutral-300 pb-2 text-xs font-semibold uppercase tracking-widest text-neutral-500 dark:border-neutral-700">Xem trước bài viết</p>
+                <h3 className="break-words text-3xl font-bold leading-tight sm:text-5xl" style={form.titleSize && Number(form.titleSize) >= BLOG_TITLE_SIZE_MIN && Number(form.titleSize) <= BLOG_TITLE_SIZE_MAX ? { fontSize: `clamp(24px, 8vw, ${form.titleSize}px)` } : undefined}>{form.title.trim() || "Tiêu đề bài viết"}</h3>
+                <p className="mt-5 text-base leading-7 text-neutral-600 dark:text-neutral-400">{form.excerpt.trim() || "Mô tả ngắn của bài viết sẽ xuất hiện ở đây."}</p>
+                <div className="mt-9 aspect-[16/9] overflow-hidden rounded-2xl bg-neutral-200 dark:bg-neutral-800">
+                  {form.image ? <img src={form.image} alt={form.title.trim() || "Ảnh bìa bài viết"} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-neutral-500">Chưa có ảnh bìa</div>}
+                </div>
+                <div className="mt-10">{form.content.trim() ? <BlogContent content={form.content} /> : <p className="text-xs text-neutral-500">Nội dung sẽ hiện ở đây khi bạn viết.</p>}</div>
+              </div>
             } />
             <p className="text-xs text-neutral-500">Chọn “Tải ảnh lên”, nhập tên mô tả rồi bấm “Chèn ảnh” trước khi lưu. Bạn cũng có thể dán HTML hoặc bấm “Mã HTML” để xem và sửa mã.</p>
           </div>
