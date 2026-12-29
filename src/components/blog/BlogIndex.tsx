@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -22,6 +23,10 @@ export default function BlogIndex({ posts, page, totalPages }: { posts: BlogSumm
     .filter((number) => number >= 1 && number <= totalPages)
     .sort((a, b) => a - b);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [page]);
+
   return (
     <main className="min-h-screen bg-neutral-100 px-4 pb-20 pt-28 text-neutral-900 dark:bg-[#111] dark:text-white sm:px-6 sm:pt-32">
       <div className="mx-auto max-w-6xl">
@@ -39,12 +44,12 @@ export default function BlogIndex({ posts, page, totalPages }: { posts: BlogSumm
         {posts.length === 0 ? (
           <p className="text-sm text-neutral-500">{lang === "VI" ? "Chưa có bài viết nào." : "No posts yet."}</p>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={posts.length < 3 ? "flex flex-wrap justify-center gap-5" : "grid gap-5 sm:grid-cols-2 lg:grid-cols-3"}>
             {posts.map((post) => {
               const title = lang === "EN" && post.titleEn?.trim() ? post.titleEn : post.title;
               const excerpt = lang === "EN" && post.excerptEn?.trim() ? post.excerptEn : post.excerpt;
               return (
-                <Link key={post.id} href={`/blog/${post.slug}`} className="group overflow-hidden rounded-2xl border border-neutral-300 bg-white shadow-sm transition-colors hover:border-neutral-500 dark:border-white/10 dark:bg-[#191919] dark:hover:border-white/30">
+                <Link key={post.id} href={`/blog/${post.slug}`} className={`group overflow-hidden rounded-2xl border border-neutral-300 bg-white shadow-sm transition-colors hover:border-neutral-500 dark:border-white/10 dark:bg-[#191919] dark:hover:border-white/30 ${posts.length < 3 ? "w-full max-w-sm sm:w-[calc(50%-0.625rem)] lg:w-[calc((100%-2.5rem)/3)]" : ""}`}>
                   <div className="aspect-[16/10] overflow-hidden bg-neutral-200 dark:bg-neutral-800">
                     <img src={post.image} alt={title} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                   </div>
