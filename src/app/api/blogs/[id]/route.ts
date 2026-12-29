@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "../../../../lib/db";
 import { requireAdmin } from "../../../../lib/admin-auth";
 import { translateViToEn } from "../../../../lib/auto-translate";
+import { isHomePinnedBlogPost } from "@/lib/blog-pins-server";
 
 // PUT: Cập nhật bài viết blog theo ID
 export async function PUT(
@@ -93,6 +94,10 @@ export async function DELETE(
 
     if (isNaN(id)) {
       return NextResponse.json({ error: "ID không hợp lệ" }, { status: 400 });
+    }
+
+    if (await isHomePinnedBlogPost(id)) {
+      return NextResponse.json({ error: "Bài đang ghim trên trang chủ. Hãy thay bài ghim trước khi xóa." }, { status: 409 });
     }
 
     await db.blogPost.delete({

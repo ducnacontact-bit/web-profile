@@ -6,6 +6,7 @@ import { Edit3, ExternalLink, Plus, Save, Trash2, Upload } from "lucide-react";
 import BlogContent from "@/components/blog/BlogContent";
 import RichBlogEditor from "@/components/blog/RichBlogEditor";
 import { hasBlogContent } from "@/lib/blog-html";
+import PinnedBlogsPanel from "./PinnedBlogsPanel";
 
 interface BlogPostItem {
   id: number;
@@ -284,7 +285,8 @@ export default function BlogsTab() {
     setError("");
     try {
       const response = await fetch(`/api/blog/${id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Không thể xóa bài viết.");
+      const result = await readApiJson(response);
+      if (!response.ok) throw new Error(result.error || "Không thể xóa bài viết.");
       if (editingId === id) startNew();
       await fetchPosts();
       setNotice("Đã xóa bài viết.");
@@ -307,6 +309,8 @@ export default function BlogsTab() {
 
       {error && <p role="alert" className="rounded-lg border border-red-900 bg-red-950/40 p-3 text-sm text-red-300">{error}</p>}
       {notice && <p role="status" className="rounded-lg border border-emerald-900 bg-emerald-950/30 p-3 text-sm text-emerald-300">{notice}</p>}
+
+      <PinnedBlogsPanel posts={posts} postsLoading={loading} />
 
       <div ref={formRef} className="rounded-2xl border border-neutral-800 bg-[#121215] p-4 sm:p-6">
         <form onSubmit={(event) => { event.preventDefault(); void savePost(true); }} className="space-y-5">

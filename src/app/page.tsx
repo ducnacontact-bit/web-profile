@@ -8,8 +8,12 @@ import Testimonials from "../components/sections/Testimonials";
 import Blog from "../components/sections/Blog";
 import Contact from "../components/sections/Contact";
 import Footer from "../components/layout/Footer";
+import { getHomeBlogPosts } from "@/lib/blog-public";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const homeBlogPosts = await getHomeBlogPosts();
   return (
     <>
       <Header />
@@ -21,7 +25,7 @@ export default function Home() {
         {/* Nền nhạt: bg-[#161616] */}
         <Resume /> {/* Nền đậm: bg-[#111] */}
         <Testimonials /> {/* Nền nhạt: bg-[#161616] */}
-        <Blog /> {/* Nền đậm: bg-[#111] */}
+        <Blog posts={homeBlogPosts} /> {/* Nền đậm: bg-[#111] */}
         <Contact /> {/* Nền nhạt: bg-[#161616] */}
       </main>
       <Footer /> {/* Nền đậm sâu: bg-[#0d0d0d] */}

@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
 import { Share2, Globe, MessageCircle, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
@@ -23,7 +22,6 @@ const uiText = {
     share: "Chia sẻ",
     website: "Website",
     comment: "Bình luận",
-    fetchError: "Lỗi tải danh sách blog:",
   },
   EN: {
     sectionTitle: "Blog Post",
@@ -33,7 +31,6 @@ const uiText = {
     share: "Share",
     website: "Website",
     comment: "Comment",
-    fetchError: "Failed to load blog posts:",
   },
 };
 
@@ -48,22 +45,9 @@ function getLocalizedText(
   return viText ?? "";
 }
 
-export default function Blog() {
+export default function Blog({ posts }: { posts: BlogPostItem[] }) {
   const { lang } = useLanguage();
   const t = uiText[lang];
-
-  const [posts, setPosts] = useState<BlogPostItem[]>([]);
-
-  useEffect(() => {
-    fetch("/api/blog?view=public", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setPosts(data);
-        }
-      })
-      .catch((err) => console.error(t.fetchError, err));
-  }, [t.fetchError]);
 
   if (posts.length === 0) {
     return (
@@ -104,7 +88,7 @@ export default function Blog() {
     mainPost.excerptEn,
     lang,
   );
-  const subPosts = posts.slice(1);
+  const subPosts = posts.slice(1, 4);
 
   return (
     <section
@@ -129,7 +113,7 @@ export default function Blog() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
-          <Link href="/blog" className="lg:col-span-5 bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col justify-between group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 cursor-pointer shadow-sm rounded-xl overflow-hidden">
+          <Link href={`/blog/${mainPost.id}`} className="lg:col-span-5 bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col justify-between group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 cursor-pointer shadow-sm rounded-xl overflow-hidden">
             <div>
               <div className="w-full h-48 sm:h-64 overflow-hidden relative">
                 <img
@@ -198,7 +182,7 @@ export default function Blog() {
                 return (
                   <Link
                     key={post.id}
-                    href="/blog"
+                    href={`/blog/${post.id}`}
                     className="bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col sm:flex-row group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 overflow-hidden cursor-pointer flex-1 shadow-sm rounded-xl"
                   >
                     <div className="sm:w-2/5 h-44 sm:h-auto overflow-hidden relative flex-shrink-0">

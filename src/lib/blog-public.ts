@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { rewriteInlineBlogImages } from "@/lib/blog-html";
+import { HOME_BLOG_PINS_KEY, parseHomeBlogPins } from "@/lib/blog-pins";
 
 export const getPublishedPosts = cache(async () => {
   const posts = await db.blogPost.findMany({
@@ -23,6 +24,31 @@ export const getPublishedPosts = cache(async () => {
     createdAt: post.createdAt.toISOString(),
     updatedAt: post.updatedAt.toISOString(),
   }));
+});
+
+export const getHomeBlogPosts = cache(async () => {
+  const [posts, setting] = await Promise.all([
+    getPublishedPosts(),
+    db.setting.findUnique({ where: { key: HOME_BLOG_PINS_KEY }, select: { value: true } }),
+  ]);
+  let pinnedIds = parseHomeBlogPins(setting?.value);
+  if (!setting && posts.length >= 4) {
+    try {
+      const initialIds = posts.slice(0, 4).map((post) => post.id);
+      const saved = await db.setting.upsert({
+        where: { key: HOME_BLOG_PINS_KEY },
+        create: { key: HOME_BLOG_PINS_KEY, value: JSON.stringify(initialIds) },
+        update: {},
+        select: { value: true },
+      });
+      pinnedIds = parseHomeBlogPins(saved.value);
+    } catch (error) {
+      console.error("Could not initialize home blog pins:", error);
+    }
+  }
+  if (!pinnedIds) return posts.slice(0, 4);
+  const byId = new Map(posts.map((post) => [post.id, post]));
+  return pinnedIds.map((id) => byId.get(id)).filter((post): post is (typeof posts)[number] => Boolean(post));
 });
 
 export const getPublishedPost = cache(async (id: number) => {

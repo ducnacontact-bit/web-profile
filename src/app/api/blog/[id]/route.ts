@@ -3,6 +3,7 @@ import { db } from "../../../../lib/db";
 import { requireAdmin } from "../../../../lib/admin-auth";
 import { translateViToEn } from "../../../../lib/auto-translate";
 import { hasBlogContent, rewriteInlineBlogImages, sanitizeBlogContent } from "../../../../lib/blog-html";
+import { isHomePinnedBlogPost } from "@/lib/blog-pins-server";
 
 async function resolveTranslation(
   currentValue: string,
@@ -107,6 +108,10 @@ export async function PUT(
       ? body.published
       : existingPost.published;
 
+    if (!published && await isHomePinnedBlogPost(id)) {
+      return NextResponse.json({ error: "Bài đang ghim trên trang chủ. Hãy thay bài ghim trước khi chuyển về nháp." }, { status: 409 });
+    }
+
     if (!title || (published && (!excerpt || !image || !hasBlogContent(content)))) {
       return NextResponse.json(
         { error: "Cần có tiêu đề; để đăng bài, hãy thêm mô tả, ảnh bìa và nội dung." },
@@ -171,6 +176,10 @@ export async function DELETE(
 
     if (isNaN(id)) {
       return NextResponse.json({ error: "ID không hợp lệ" }, { status: 400 });
+    }
+
+    if (await isHomePinnedBlogPost(id)) {
+      return NextResponse.json({ error: "Bài đang ghim trên trang chủ. Hãy thay bài ghim trước khi xóa." }, { status: 409 });
     }
 
     await db.blogPost.delete({
