@@ -26,6 +26,14 @@ interface BlogPostDetail extends BlogPostItem {
   contentEn: string | null;
 }
 
+interface BlogPage {
+  items: BlogPostItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 interface BlogForm {
   title: string;
   slug: string;
@@ -91,12 +99,12 @@ async function compressCover(file: File): Promise<string> {
   }
 }
 
-async function getPosts(): Promise<BlogPostItem[]> {
-  const response = await fetch("/api/blog", { cache: "no-store" });
-  if (!response.ok) throw new Error("Không thể tải danh sách bài viết.");
+async function getPosts(page: number): Promise<BlogPage> {
+  const response = await fetch(`/api/blog?page=${page}`, { cache: "no-store" });
   const result = await readApiJson(response);
-  if (!Array.isArray(result)) throw new Error("Dữ liệu bài viết không hợp lệ.");
-  return result;
+  if (!response.ok) throw new Error(result.error || "Không thể tải danh sách bài viết.");
+  if (!result || !Array.isArray(result.items)) throw new Error("Dữ liệu bài viết không hợp lệ.");
+  return result as BlogPage;
 }
 
 async function getPostForEdit(id: number): Promise<BlogPostDetail> {
@@ -108,6 +116,11 @@ async function getPostForEdit(id: number): Promise<BlogPostDetail> {
 
 export default function BlogsTab() {
   const [posts, setPosts] = useState<BlogPostItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalPosts, setTotalPosts] = useState(0);
+  const [pageSize, setPageSize] = useState(5);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [form, setForm] = useState<BlogForm>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,31 +132,49 @@ export default function BlogsTab() {
   const [notice, setNotice] = useState("");
   const formRef = useRef<HTMLDivElement>(null);
   const editRequestRef = useRef(0);
+  const listRequestRef = useRef(0);
 
-  const fetchPosts = useCallback(async () => {
+  const fetchPosts = useCallback(async (requestedPage: number) => {
+    const requestId = ++listRequestRef.current;
     try {
-      setPosts(await getPosts());
+      const result = await getPosts(requestedPage);
+      if (requestId !== listRequestRef.current) return;
+      setPosts(result.items);
+      setTotalPages(result.totalPages);
+      setTotalPosts(result.total);
+      setPageSize(result.pageSize);
+      if (result.page !== requestedPage) setPage(result.page);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể tải bài viết.");
+      if (requestId === listRequestRef.current) setError(caught instanceof Error ? caught.message : "Không thể tải bài viết.");
     } finally {
-      setLoading(false);
+      if (requestId === listRequestRef.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    getPosts()
+    const requestId = ++listRequestRef.current;
+    getPosts(page)
       .then((result) => {
-        if (active) setPosts(result);
+        if (requestId !== listRequestRef.current) return;
+        setPosts(result.items);
+        setTotalPages(result.totalPages);
+        setTotalPosts(result.total);
+        setPageSize(result.pageSize);
+        if (result.page !== page) setPage(result.page);
       })
       .catch((caught) => {
-        if (active) setError(caught instanceof Error ? caught.message : "Không thể tải bài viết.");
+        if (requestId === listRequestRef.current) setError(caught instanceof Error ? caught.message : "Không thể tải bài viết.");
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (requestId === listRequestRef.current) setLoading(false);
       });
-    return () => { active = false; };
-  }, []);
+  }, [page]);
+
+  function changePage(nextPage: number) {
+    if (nextPage === page || loading) return;
+    setLoading(true);
+    setPage(nextPage);
+  }
 
   function update<K extends keyof BlogForm>(field: K, value: BlogForm[K]) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -246,6 +277,7 @@ export default function BlogsTab() {
 
     setSaving(true);
     try {
+      const isNewPost = editingId === null;
       const response = await fetch(editingId ? `/api/blog/${editingId}` : "/api/blog", {
         method: editingId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -262,7 +294,12 @@ export default function BlogsTab() {
         published: result.published,
       }));
       setNotice(result.published ? "Đã đăng bài viết." : "Đã lưu bản nháp.");
-      await fetchPosts();
+      if (isNewPost && page !== 1) {
+        setLoading(true);
+        setPage(1);
+      }
+      else await fetchPosts(page);
+      setRefreshVersion((version) => version + 1);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không thể lưu bài viết.");
     } finally {
@@ -288,7 +325,8 @@ export default function BlogsTab() {
       const result = await readApiJson(response);
       if (!response.ok) throw new Error(result.error || "Không thể xuất bản bài viết.");
       if (editingId === post.id) setForm((previous) => ({ ...previous, published: true }));
-      await fetchPosts();
+      await fetchPosts(page);
+      setRefreshVersion((version) => version + 1);
       setNotice("Đã đăng bài viết.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không thể xuất bản bài viết.");
@@ -305,7 +343,8 @@ export default function BlogsTab() {
       const result = await readApiJson(response);
       if (!response.ok) throw new Error(result.error || "Không thể xóa bài viết.");
       if (editingId === id) startNew();
-      await fetchPosts();
+      await fetchPosts(page);
+      setRefreshVersion((version) => version + 1);
       setNotice("Đã xóa bài viết.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không thể xóa bài viết.");
@@ -327,7 +366,7 @@ export default function BlogsTab() {
       {error && <p role="alert" className="rounded-lg border border-red-900 bg-red-950/40 p-3 text-sm text-red-300">{error}</p>}
       {notice && <p role="status" className="rounded-lg border border-emerald-900 bg-emerald-950/30 p-3 text-sm text-emerald-300">{notice}</p>}
 
-      <PinnedBlogsPanel posts={posts} postsLoading={loading} />
+      <PinnedBlogsPanel refreshVersion={refreshVersion} />
 
       <div ref={formRef} className="rounded-2xl border border-neutral-800 bg-[#121215] p-4 sm:p-6">
         <form onSubmit={(event) => { event.preventDefault(); void savePost(true); }} className="space-y-5">
@@ -412,7 +451,7 @@ export default function BlogsTab() {
       </div>
 
       <div className="rounded-2xl border border-neutral-800 bg-[#121215] p-4 sm:p-6">
-        <h3 className="mb-4 text-sm font-semibold">Danh sách bài viết ({posts.length})</h3>
+        <h3 className="mb-4 text-sm font-semibold">Danh sách bài viết ({totalPosts})</h3>
         {loading ? <p className="text-xs text-neutral-500">Đang tải...</p> : posts.length === 0 ? <p className="text-xs text-neutral-500">Chưa có bài viết nào.</p> : (
           <div className="space-y-3">
             {posts.map((post) => (
@@ -435,6 +474,16 @@ export default function BlogsTab() {
             ))}
           </div>
         )}
+        {totalPosts > 0 && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-800 pt-4">
+          <p className="text-xs text-neutral-400">Hiển thị {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, totalPosts)} / {totalPosts} bài</p>
+          {totalPages > 1 && <nav aria-label="Phân trang bài viết" className="flex flex-wrap items-center gap-1.5">
+            <button type="button" onClick={() => changePage(page - 1)} disabled={loading || page === 1} className="rounded-lg border border-neutral-700 px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40">Trước</button>
+            {[...new Set([1, page - 1, page, page + 1, totalPages])].filter((number) => number >= 1 && number <= totalPages).sort((a, b) => a - b).map((number) => (
+              <button key={number} type="button" onClick={() => changePage(number)} disabled={loading} aria-current={page === number ? "page" : undefined} className={`min-w-9 rounded-lg border px-2.5 py-2 text-xs font-medium disabled:cursor-not-allowed ${page === number ? "border-amber-500 bg-amber-500 text-black" : "border-neutral-700 text-neutral-200 hover:bg-neutral-800"}`}>{number}</button>
+            ))}
+            <button type="button" onClick={() => changePage(page + 1)} disabled={loading || page === totalPages} className="rounded-lg border border-neutral-700 px-3 py-2 text-xs text-neutral-200 hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40">Sau</button>
+          </nav>}
+        </div>}
       </div>
     </div>
   );
