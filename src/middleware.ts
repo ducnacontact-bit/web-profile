@@ -8,6 +8,7 @@ const PUBLIC_WRITE_PATHS = new Set([
   "/api/auth/login",
   "/api/auth/logout",
   "/api/messages",
+  "/api/translate",
 ]);
 
 function getSecret(): string {

@@ -428,7 +428,7 @@ export default function BlogsTab() {
 
           <details className="rounded-lg border border-neutral-800 p-4">
             <summary className="cursor-pointer text-xs font-semibold text-neutral-300">Nội dung tiếng Anh (tùy chọn)</summary>
-            <p className="mt-2 text-xs text-neutral-500">Tiêu đề và mô tả sẽ được dịch tự động nếu để trống. Nội dung tiếng Anh cần nhập riêng; nếu bỏ trống, trang sẽ hiển thị nội dung tiếng Việt.</p>
+            <p className="mt-2 text-xs text-neutral-500">Tiêu đề và mô tả được dịch tự động nếu để trống. Nội dung bài viết cũng sẽ được dịch khi người đọc chọn EN; bạn có thể nhập bản tiếng Anh riêng để chủ động chỉnh câu chữ.</p>
             <div className="mt-4 space-y-3">
               <input value={form.titleEn} onChange={(event) => update("titleEn", event.target.value)} className={inputClass} placeholder="English title" />
               <textarea value={form.excerptEn} onChange={(event) => update("excerptEn", event.target.value)} rows={2} className={inputClass} placeholder="English excerpt" />
