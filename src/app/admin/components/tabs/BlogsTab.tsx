@@ -446,7 +446,7 @@ export default function BlogsTab() {
                 <div className="mt-10">{form.content.trim() ? <BlogContent content={form.content} /> : <p className="text-xs text-neutral-500">Nội dung sẽ hiện ở đây khi bạn viết.</p>}</div>
               </div>
             } />
-            <p className="text-xs text-neutral-500">Chọn “Tải ảnh lên”, nhập tên mô tả rồi bấm “Chèn ảnh” trước khi lưu. Bạn cũng có thể dán HTML hoặc bấm “Mã HTML” để xem và sửa mã.</p>
+            <p className="text-xs text-neutral-500">Tải ảnh lên, nhập tên mô tả và cỡ ảnh (hoặc để mặc định), rồi bấm “Chèn ảnh”. Bấm vào ảnh đã chèn để đổi cỡ. Vùng soạn thảo và xem trước cuộn riêng; bạn cũng có thể dán HTML hoặc sửa trong “Mã HTML”.</p>
           </div>
 
           <details className="rounded-lg border border-neutral-800 p-4">

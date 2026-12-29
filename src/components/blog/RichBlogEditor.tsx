@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type MouseEvent, type ReactNode } from "react";
 import { marked } from "marked";
 import { BLOG_HTML_PREFIX, getBlogHtml, isHtmlBlogContent, sanitizeBlogHtml, slugifyBlogImageName } from "@/lib/blog-html";
 
@@ -23,6 +23,14 @@ function editorHtml(value: string): string {
 }
 
 const buttonClass = "rounded border border-neutral-700 px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-neutral-700";
+const IMAGE_WIDTH_MIN = 120;
+const IMAGE_WIDTH_MAX = 1200;
+
+function validImageWidth(value: string): boolean {
+  if (!value) return true;
+  const width = Number(value);
+  return /^\d+$/.test(value) && Number.isInteger(width) && width >= IMAGE_WIDTH_MIN && width <= IMAGE_WIDTH_MAX;
+}
 
 function escapeAttribute(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -63,11 +71,14 @@ async function compressInlineImage(file: File): Promise<string> {
 
 export default function RichBlogEditor({ value, onChange, onImagePendingChange, preview }: Props) {
   const editorRef = useRef<HTMLDivElement>(null);
+  const selectedImageRef = useRef<HTMLImageElement | null>(null);
   const rangeRef = useRef<Range | null>(null);
   const lastEmitted = useRef<string | null>(null);
   const [sourceMode, setSourceMode] = useState(false);
   const [pendingImage, setPendingImage] = useState<{ src: string; fileName: string } | null>(null);
   const [imageName, setImageName] = useState("");
+  const [imageWidth, setImageWidth] = useState("");
+  const [selectedImageWidth, setSelectedImageWidth] = useState<string | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState("");
 
@@ -156,6 +167,7 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
     try {
       setPendingImage({ src: await compressInlineImage(file), fileName: file.name });
       setImageName("");
+      setImageWidth("");
     } catch (error) {
       setImageError(error instanceof Error ? error.message : "Không thể xử lý ảnh.");
     } finally {
@@ -170,10 +182,37 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
       setImageError("Hãy nhập tên ảnh mô tả rõ nội dung, tối thiểu 3 ký tự.");
       return;
     }
+    if (!validImageWidth(imageWidth)) {
+      setImageError(`Chiều rộng ảnh phải từ ${IMAGE_WIDTH_MIN} đến ${IMAGE_WIDTH_MAX} px hoặc để trống.`);
+      return;
+    }
     const safeName = escapeAttribute(name);
-    insert(`<p><img src="${pendingImage.src}" alt="${safeName}" title="${safeName}" data-image-name="${safeName}"></p><p><br></p>`);
+    const widthAttribute = imageWidth ? ` width="${imageWidth}"` : "";
+    insert(`<p><img src="${pendingImage.src}" alt="${safeName}" title="${safeName}" data-image-name="${safeName}"${widthAttribute}></p><p><br></p>`);
     setPendingImage(null);
     setImageName("");
+    setImageWidth("");
+    setImageError("");
+  }
+
+  function selectImage(event: MouseEvent<HTMLDivElement>) {
+    const image = event.target instanceof HTMLImageElement ? event.target : null;
+    selectedImageRef.current = image;
+    setSelectedImageWidth(image ? image.getAttribute("width") || "" : null);
+    setImageError("");
+  }
+
+  function resizeSelectedImage() {
+    const image = selectedImageRef.current;
+    if (!image || selectedImageWidth === null) return;
+    if (!validImageWidth(selectedImageWidth)) {
+      setImageError(`Chiều rộng ảnh phải từ ${IMAGE_WIDTH_MIN} đến ${IMAGE_WIDTH_MAX} px hoặc để trống.`);
+      return;
+    }
+    if (selectedImageWidth) image.setAttribute("width", selectedImageWidth);
+    else image.removeAttribute("width");
+    image.style.removeProperty("width");
+    emit();
     setImageError("");
   }
 
@@ -232,26 +271,36 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
           <button type="button" className={buttonClass} title="Làm lại" onClick={() => command("redo")}>↷</button>
         </>}
       </div>
-      {pendingImage && <div role="dialog" aria-label="Đặt tên ảnh trong bài viết" className="flex flex-wrap items-center gap-3 border-b border-neutral-700 bg-neutral-950 p-3">
+      {pendingImage && <div role="dialog" aria-label="Đặt tên và chọn cỡ ảnh trong bài viết" className="flex flex-wrap items-center gap-3 border-b border-neutral-700 bg-neutral-950 p-3">
         <img src={pendingImage.src} alt="Ảnh sắp chèn" className="h-20 w-28 rounded object-cover" />
         <div className="min-w-[220px] flex-1 space-y-1">
           <label htmlFor="inline-blog-image-name" className="block text-xs font-semibold text-neutral-200">Tên ảnh mô tả nội dung (bắt buộc)</label>
           <input id="inline-blog-image-name" value={imageName} onChange={(event) => { setImageName(event.target.value); setImageError(""); }} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} maxLength={120} className="w-full rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500" placeholder="Ví dụ: giao diện website cá nhân" />
           <p className="text-xs text-neutral-500">{pendingImage.fileName} → {slugifyBlogImageName(imageName || pendingImage.fileName)}.webp · Tên này cũng là alt text.</p>
+          <label htmlFor="inline-blog-image-width" className="block pt-2 text-xs font-semibold text-neutral-200">Chiều rộng ảnh (px, tùy chọn)</label>
+          <input id="inline-blog-image-width" type="number" min={IMAGE_WIDTH_MIN} max={IMAGE_WIDTH_MAX} step="1" value={imageWidth} onChange={(event) => { setImageWidth(event.target.value); setImageError(""); }} className="w-40 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500" placeholder="Mặc định" />
+          <p className="text-xs text-neutral-500">Để trống để ảnh giữ kích thước mặc định. Ảnh vẫn tự co trên màn hình nhỏ.</p>
         </div>
         <button type="button" className={buttonClass} onClick={() => { setPendingImage(null); setImageError(""); }}>Hủy</button>
         <button type="button" className="rounded bg-amber-500 px-3 py-2 text-xs font-bold text-black hover:bg-amber-400" onClick={insertUploadedImage}>Chèn ảnh</button>
       </div>}
+      {!sourceMode && selectedImageWidth !== null && <div className="flex flex-wrap items-end gap-3 border-b border-neutral-700 bg-neutral-950 p-3 text-neutral-200">
+        <label htmlFor="selected-blog-image-width" className="space-y-1 text-xs font-semibold">Cỡ ảnh đang chọn (px)
+          <input id="selected-blog-image-width" type="number" min={IMAGE_WIDTH_MIN} max={IMAGE_WIDTH_MAX} step="1" value={selectedImageWidth} onChange={(event) => { setSelectedImageWidth(event.target.value); setImageError(""); }} className="block w-40 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500" placeholder="Mặc định" />
+        </label>
+        <button type="button" className={buttonClass} onClick={resizeSelectedImage}>Áp dụng cỡ ảnh</button>
+        <button type="button" className={buttonClass} onClick={() => { selectedImageRef.current?.removeAttribute("width"); selectedImageRef.current?.style.removeProperty("width"); setSelectedImageWidth(""); emit(); setImageError(""); }}>Mặc định</button>
+      </div>}
       {imageError && <p role="alert" className="border-b border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-300">{imageError}</p>}
       <div className="grid lg:grid-cols-2">
-        <div className="min-w-0">
+        <div className="h-[70vh] min-h-[420px] max-h-[720px] min-w-0 overflow-y-auto">
           {sourceMode ? (
-            <textarea aria-label="Mã HTML bài viết" value={isHtmlBlogContent(value) ? getBlogHtml(value) : editorHtml(value)} onChange={(event) => { const next = BLOG_HTML_PREFIX + event.target.value; lastEmitted.current = next; onChange(next); }} spellCheck={false} className="min-h-[420px] w-full resize-y bg-neutral-950 p-4 font-mono text-xs leading-6 text-neutral-100 outline-none" placeholder="Dán hoặc sửa mã HTML tại đây..." />
+            <textarea aria-label="Mã HTML bài viết" value={isHtmlBlogContent(value) ? getBlogHtml(value) : editorHtml(value)} onChange={(event) => { const next = BLOG_HTML_PREFIX + event.target.value; lastEmitted.current = next; onChange(next); }} spellCheck={false} className="h-full min-h-[420px] w-full resize-none bg-neutral-950 p-4 font-mono text-xs leading-6 text-neutral-100 outline-none" placeholder="Dán hoặc sửa mã HTML tại đây..." />
           ) : (
-            <div ref={editorRef} contentEditable suppressContentEditableWarning onInput={emit} onPaste={paste} onMouseUp={rememberSelection} onKeyUp={rememberSelection} onBlur={rememberSelection} aria-label="Soạn nội dung bài viết" role="textbox" aria-multiline="true" className="blog-rich-content min-h-[420px] bg-neutral-100 p-5 text-sm text-neutral-900 outline-none dark:bg-[#1a1a1a] dark:text-white sm:text-base" data-placeholder="Viết bài hoặc dán nội dung HTML vào đây..." />
+            <div ref={editorRef} contentEditable suppressContentEditableWarning onInput={emit} onPaste={paste} onClick={selectImage} onMouseUp={rememberSelection} onKeyUp={rememberSelection} onBlur={rememberSelection} aria-label="Soạn nội dung bài viết" role="textbox" aria-multiline="true" className="blog-rich-content min-h-full bg-neutral-100 p-5 text-sm text-neutral-900 outline-none dark:bg-[#1a1a1a] dark:text-white sm:text-base" data-placeholder="Viết bài hoặc dán nội dung HTML vào đây..." />
           )}
         </div>
-        <div className="min-h-[420px] min-w-0 overflow-y-auto border-t border-neutral-700 bg-neutral-100 p-5 text-neutral-900 dark:bg-[#1a1a1a] dark:text-white lg:border-l lg:border-t-0">{preview}</div>
+        <div className="h-[70vh] min-h-[420px] max-h-[720px] min-w-0 overflow-y-auto border-t border-neutral-700 bg-neutral-100 p-5 text-neutral-900 dark:bg-[#1a1a1a] dark:text-white lg:border-l lg:border-t-0">{preview}</div>
       </div>
     </div>
   );
