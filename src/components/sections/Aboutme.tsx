@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useLanguage, type Lang } from "@/components/LanguageProvider";
-import { publicImageSrc, publicImageSrcSet } from "@/lib/responsive-public-image";
 
 interface AboutData {
   image?: string;
@@ -162,9 +161,7 @@ export default function About() {
                 <div className="h-full w-full animate-pulse rounded-full bg-neutral-300/80 dark:bg-neutral-800/80" />
               ) : (
                 <img
-                  src={publicImageSrc(avatarSrc, 480)}
-                  srcSet={publicImageSrcSet(avatarSrc, [320, 480, 640])}
-                  sizes="(max-width: 640px) 260px, 330px"
+                  src={avatarSrc}
                   width={330}
                   height={330}
                   loading="lazy"

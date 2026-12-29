@@ -23,9 +23,10 @@ export async function GET(request: Request) {
       });
     }
     if (new URL(request.url).searchParams.get("view") === "public") {
+      const image = publicImageUrl(about.image, "/api/about/image", about.updatedAt);
       return NextResponse.json({
         ...about,
-        image: publicImageUrl(about.image, "/api/about/image", about.updatedAt),
+        image: image.startsWith("/api/about/image?") ? `${image}&original=1` : image,
       });
     }
     return NextResponse.json(about);

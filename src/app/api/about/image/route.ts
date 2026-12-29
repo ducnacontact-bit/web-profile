@@ -1,6 +1,4 @@
 import { db } from "@/lib/db";
-import { publicImageWidth } from "@/lib/public-image";
-import { servePublicImage } from "@/lib/public-image-server";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +9,17 @@ export async function GET(request: Request) {
     if (new URL(request.url).searchParams.get("v") !== String(about.updatedAt.getTime())) {
       return new Response(null, { status: 404 });
     }
-    return await servePublicImage(about.image, publicImageWidth(request, [320, 480, 640], 480));
+    const match = /^data:(image\/(?:png|jpeg|webp|gif|avif));base64,([A-Za-z0-9+/=]+)$/.exec(about.image.trim());
+    if (!match) return new Response(null, { status: 404 });
+
+    // Keep the uploaded portrait bytes unchanged so fine details remain sharp.
+    return new Response(new Uint8Array(Buffer.from(match[2], "base64")), {
+      headers: {
+        "Content-Type": match[1],
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   } catch (error) {
     console.error("GET /api/about/image error:", error);
     return new Response(null, { status: 500 });
