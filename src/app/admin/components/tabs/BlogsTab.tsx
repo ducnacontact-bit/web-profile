@@ -446,7 +446,7 @@ export default function BlogsTab() {
                 <div className="mt-10">{form.content.trim() ? <BlogContent content={form.content} /> : <p className="text-xs text-neutral-500">Nội dung sẽ hiện ở đây khi bạn viết.</p>}</div>
               </div>
             } />
-            <p className="text-xs text-neutral-500">Tải ảnh lên, nhập tên mô tả, chọn cỡ và căn trái/giữa/phải rồi bấm “Chèn ảnh”. Bấm vào ảnh đã chèn để chỉnh lại. Vùng soạn thảo và xem trước cuộn riêng; bạn cũng có thể dán HTML hoặc sửa trong “Mã HTML”.</p>
+            <p className="text-xs text-neutral-500">Tải ảnh lên, nhập tên mô tả, chọn cỡ và căn trái/giữa/phải rồi bấm “Chèn ảnh”. Bấm vào ảnh đã chèn để chỉnh lại. Bấm vào bảng hoặc vùng bên cạnh bảng rồi dùng nút Trái/Giữa/Phải để căn cả bảng. Vùng soạn thảo và xem trước cuộn riêng; bạn cũng có thể dán HTML hoặc sửa trong “Mã HTML”.</p>
           </div>
 
           <details className="rounded-lg border border-neutral-800 p-4">

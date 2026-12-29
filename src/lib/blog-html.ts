@@ -23,6 +23,7 @@ export function sanitizeBlogHtml(html: string): string {
       "*": ["style", "align", "title"],
       a: ["href", "name", "target", "rel", "title", "style"],
       img: ["src", "alt", "title", "width", "height", "loading", "style", "data-image-name", "data-image-align"],
+      table: ["style", "align", "title", "data-table-align"],
       th: ["colspan", "rowspan", "scope", "style"],
       td: ["colspan", "rowspan", "style"],
       font: ["color", "face", "size", "style"],

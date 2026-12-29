@@ -73,6 +73,7 @@ async function compressInlineImage(file: File): Promise<string> {
 export default function RichBlogEditor({ value, onChange, onImagePendingChange, preview }: Props) {
   const editorRef = useRef<HTMLDivElement>(null);
   const selectedImageRef = useRef<HTMLImageElement | null>(null);
+  const selectedTableRef = useRef<HTMLTableElement | null>(null);
   const rangeRef = useRef<Range | null>(null);
   const lastEmitted = useRef<string | null>(null);
   const [sourceMode, setSourceMode] = useState(false);
@@ -118,6 +119,17 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
     }
     document.execCommand(name, false, argument);
     emit();
+  }
+
+  function alignContent(alignment: "left" | "center" | "right") {
+    const table = selectedTableRef.current;
+    if (table && editorRef.current?.contains(table)) {
+      if (alignment === "left") table.removeAttribute("data-table-align");
+      else table.setAttribute("data-table-align", alignment);
+      emit();
+      return;
+    }
+    command(`justify${alignment[0].toUpperCase()}${alignment.slice(1)}`);
   }
 
   function insert(html: string) {
@@ -203,6 +215,14 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
 
   function selectImage(event: MouseEvent<HTMLDivElement>) {
     const image = event.target instanceof HTMLImageElement ? event.target : null;
+    const clickedTable = event.target instanceof Element ? event.target.closest<HTMLTableElement>("table") : null;
+    const tableBesideClick = !clickedTable && event.target === editorRef.current
+      ? Array.from(editorRef.current.querySelectorAll<HTMLTableElement>("table")).find((table) => {
+          const rect = table.getBoundingClientRect();
+          return event.clientY >= rect.top && event.clientY <= rect.bottom;
+        })
+      : null;
+    selectedTableRef.current = clickedTable || tableBesideClick || null;
     selectedImageRef.current = image;
     setSelectedImageWidth(image ? image.getAttribute("width") || "" : null);
     setSelectedImageAlign(image?.getAttribute("data-image-align") === "left" ? "left" : image?.getAttribute("data-image-align") === "right" ? "right" : "center");
@@ -264,9 +284,9 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
           <label className={buttonClass} title="Màu nền chữ">Tô màu <input type="color" className="ml-1 h-4 w-5 cursor-pointer align-middle" defaultValue="#fff2a8" onChange={(event) => command("hiliteColor", event.target.value)} /></label>
           <button type="button" className={buttonClass} title="Danh sách dấu chấm" onClick={() => command("insertUnorderedList")}>• Danh sách</button>
           <button type="button" className={buttonClass} title="Danh sách đánh số" onClick={() => command("insertOrderedList")}>1. Danh sách</button>
-          <button type="button" className={buttonClass} title="Căn trái" onClick={() => command("justifyLeft")}>Trái</button>
-          <button type="button" className={buttonClass} title="Căn giữa" onClick={() => command("justifyCenter")}>Giữa</button>
-          <button type="button" className={buttonClass} title="Căn phải" onClick={() => command("justifyRight")}>Phải</button>
+          <button type="button" className={buttonClass} title="Căn trái chữ hoặc bảng đang chọn" onClick={() => alignContent("left")}>Trái</button>
+          <button type="button" className={buttonClass} title="Căn giữa chữ hoặc bảng đang chọn" onClick={() => alignContent("center")}>Giữa</button>
+          <button type="button" className={buttonClass} title="Căn phải chữ hoặc bảng đang chọn" onClick={() => alignContent("right")}>Phải</button>
           <button type="button" className={buttonClass} title="Căn đều" onClick={() => command("justifyFull")}>Đều</button>
           <button type="button" className={buttonClass} title="Thụt lề" onClick={() => command("indent")}>Thụt lề</button>
           <button type="button" className={buttonClass} title="Giảm thụt lề" onClick={() => command("outdent")}>Giảm lề</button>
@@ -315,7 +335,7 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
           {sourceMode ? (
             <textarea aria-label="Mã HTML bài viết" value={isHtmlBlogContent(value) ? getBlogHtml(value) : editorHtml(value)} onChange={(event) => { const next = BLOG_HTML_PREFIX + event.target.value; lastEmitted.current = next; onChange(next); }} spellCheck={false} className="h-full min-h-[420px] w-full resize-none bg-neutral-950 p-4 font-mono text-xs leading-6 text-neutral-100 outline-none" placeholder="Dán hoặc sửa mã HTML tại đây..." />
           ) : (
-            <div ref={editorRef} contentEditable suppressContentEditableWarning onInput={emit} onPaste={paste} onClick={selectImage} onMouseUp={rememberSelection} onKeyUp={rememberSelection} onBlur={rememberSelection} aria-label="Soạn nội dung bài viết" role="textbox" aria-multiline="true" className="blog-rich-content min-h-full bg-neutral-100 p-5 text-sm text-neutral-900 outline-none dark:bg-[#1a1a1a] dark:text-white sm:text-base" data-placeholder="Viết bài hoặc dán nội dung HTML vào đây..." />
+            <div ref={editorRef} contentEditable suppressContentEditableWarning onInput={emit} onPaste={paste} onClick={selectImage} onMouseUp={rememberSelection} onKeyUp={() => { rememberSelection(); const node = window.getSelection()?.anchorNode; selectedTableRef.current = (node instanceof Element ? node : node?.parentElement)?.closest<HTMLTableElement>("table") || null; }} onBlur={rememberSelection} aria-label="Soạn nội dung bài viết" role="textbox" aria-multiline="true" className="blog-rich-content min-h-full bg-neutral-100 p-5 text-sm text-neutral-900 outline-none dark:bg-[#1a1a1a] dark:text-white sm:text-base" data-placeholder="Viết bài hoặc dán nội dung HTML vào đây..." />
           )}
         </div>
         <div className="h-[70vh] min-h-[420px] max-h-[720px] min-w-0 overflow-y-auto border-t border-neutral-700 bg-neutral-100 p-5 text-neutral-900 dark:bg-[#1a1a1a] dark:text-white lg:border-l lg:border-t-0">{preview}</div>

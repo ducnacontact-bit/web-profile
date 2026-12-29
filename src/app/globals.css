@@ -62,7 +62,9 @@ html.dark body {
 .blog-rich-content pre { overflow-x: auto; border-radius: 0.75rem; padding: 1rem; background: #171717; color: #fafafa; }
 .blog-rich-content code { border-radius: 0.25rem; padding: 0.1em 0.3em; background: #e5e5e5; }
 .blog-rich-content pre code { padding: 0; background: transparent; }
-.blog-rich-content table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 1.5em 0; }
+.blog-rich-content table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 1.5em 0; }
+.blog-rich-content table[data-table-align="center"] { margin-left: auto; margin-right: auto; }
+.blog-rich-content table[data-table-align="right"] { margin-left: auto; margin-right: 0; }
 .blog-rich-content th, .blog-rich-content td { border: 1px solid #737373; padding: 0.5em 0.75em; text-align: left; }
 .blog-rich-content hr { margin: 2em 0; border-color: #737373; }
 .dark .blog-rich-content code { background: #262626; }
