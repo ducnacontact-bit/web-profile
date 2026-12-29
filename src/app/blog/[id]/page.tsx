@@ -1,27 +1,37 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import BlogDetail from "@/components/blog/BlogDetail";
-import { getPublishedPost } from "@/lib/blog-public";
+import { getPublishedPost, getPublishedPosts } from "@/lib/blog-public";
 import { SITE_URL } from "@/lib/site";
+import { db } from "@/lib/db";
+import { blogSlugHistoryKey } from "@/lib/blog-slugs";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ id: string }> };
 
 async function findPost(params: Props["params"]) {
-  const { id } = await params;
-  const postId = Number(id);
-  if (!Number.isSafeInteger(postId) || postId < 1) return null;
-  return getPublishedPost(postId);
+  const { id: path } = await params;
+  const posts = await getPublishedPosts();
+  let summary = posts.find((post) => post.slug === path);
+  if (!summary && /^\d+$/.test(path)) summary = posts.find((post) => post.id === Number(path));
+  if (!summary) {
+    const oldSlug = await db.setting.findUnique({ where: { key: blogSlugHistoryKey(path) }, select: { value: true } });
+    if (oldSlug) summary = posts.find((post) => post.id === Number(oldSlug.value));
+  }
+  if (!summary) return null;
+  const post = await getPublishedPost(summary.id);
+  return post ? { post, redirect: path !== post.slug } : null;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const post = await findPost(params);
-  if (!post) return { title: "Không tìm thấy bài viết", robots: { index: false } };
+  const result = await findPost(params);
+  if (!result) return { title: "Không tìm thấy bài viết", robots: { index: false } };
+  const { post } = result;
 
-  const url = `${SITE_URL}/blog/${post.id}`;
+  const url = `${SITE_URL}/blog/${post.slug}`;
   const image = `${SITE_URL}${post.image}`;
   return {
     title: `${post.title} | Nguyễn Đức`,
@@ -48,10 +58,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function BlogDetailPage({ params }: Props) {
-  const post = await findPost(params);
-  if (!post) notFound();
+  const result = await findPost(params);
+  if (!result) notFound();
+  const { post } = result;
+  if (result.redirect) permanentRedirect(`/blog/${post.slug}`);
 
-  const url = `${SITE_URL}/blog/${post.id}`;
+  const url = `${SITE_URL}/blog/${post.slug}`;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",

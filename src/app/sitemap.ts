@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { db } from "@/lib/db";
+import { getPublishedPosts } from "@/lib/blog-public";
 import { SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -11,14 +11,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const posts = await db.blogPost.findMany({
-      where: { published: true },
-      select: { id: true, updatedAt: true },
-    });
+    const posts = await getPublishedPosts();
     return [
       ...base,
       ...posts.map((post) => ({
-        url: `${SITE_URL}/blog/${post.id}`,
+        url: `${SITE_URL}/blog/${post.slug}`,
         lastModified: post.updatedAt,
         changeFrequency: "monthly" as const,
         priority: 0.7,

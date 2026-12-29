@@ -4,6 +4,8 @@ import { requireAdmin } from "../../../../lib/admin-auth";
 import { translateViToEn } from "../../../../lib/auto-translate";
 import { hasBlogContent, rewriteInlineBlogImages, sanitizeBlogContent } from "../../../../lib/blog-html";
 import { isHomePinnedBlogPost } from "@/lib/blog-pins-server";
+import { getBlogSlugMap } from "@/lib/blog-slugs-server";
+import { BLOG_SLUG_KEY_PREFIX, blogSlugHistoryKey, blogSlugKey, slugifyBlogTitle } from "@/lib/blog-slugs";
 
 async function resolveTranslation(
   currentValue: string,
@@ -36,11 +38,11 @@ export async function GET(
     if (new URL(request.url).searchParams.get("view") === "admin") {
       const authError = await requireAdmin();
       if (authError) return authError;
-      const post = await db.blogPost.findUnique({ where: { id: postId } });
-      return post ? NextResponse.json(post) : NextResponse.json({ error: "Không tìm thấy bài viết" }, { status: 404 });
+      const [post, slugMap] = await Promise.all([db.blogPost.findUnique({ where: { id: postId } }), getBlogSlugMap()]);
+      return post ? NextResponse.json({ ...post, slug: slugMap.get(post.id) || "" }) : NextResponse.json({ error: "Không tìm thấy bài viết" }, { status: 404 });
     }
 
-    const post = await db.blogPost.findFirst({
+    const [post, slugMap] = await Promise.all([db.blogPost.findFirst({
       where: { id: postId, published: true },
       select: {
         id: true,
@@ -52,12 +54,13 @@ export async function GET(
         contentEn: true,
         createdAt: true,
       },
-    });
+    }), getBlogSlugMap()]);
     if (!post) {
       return NextResponse.json({ error: "Không tìm thấy bài viết" }, { status: 404 });
     }
     return NextResponse.json({
       ...post,
+      slug: slugMap.get(post.id) || "",
       content: rewriteInlineBlogImages(post.content, post.id, "vi"),
       contentEn: rewriteInlineBlogImages(post.contentEn, post.id, "en"),
       image: `/api/blog/image/${post.id}`,
@@ -119,6 +122,21 @@ export async function PUT(
       );
     }
 
+    const slugMap = await getBlogSlugMap();
+    const previousSlug = slugMap.get(id) || slugifyBlogTitle(existingPost.title);
+    const slug = slugifyBlogTitle(String(body.slug ?? previousSlug).trim() || title);
+    if ([...slugMap].some(([postId, existingSlug]) => postId !== id && existingSlug === slug)) {
+      return NextResponse.json({ error: "Đường dẫn SEO đã được sử dụng. Hãy chọn tên khác." }, { status: 409 });
+    }
+    const oldSlugOwner = await db.setting.findUnique({ where: { key: blogSlugHistoryKey(slug) }, select: { value: true } });
+    if (oldSlugOwner && Number(oldSlugOwner.value) !== id) {
+      return NextResponse.json({ error: "Đường dẫn SEO này thuộc về bài viết khác." }, { status: 409 });
+    }
+    const savedSlugOwners = await db.setting.findMany({ where: { key: { startsWith: BLOG_SLUG_KEY_PREFIX }, value: slug }, select: { key: true } });
+    if (savedSlugOwners.some((setting) => setting.key !== blogSlugKey(id))) {
+      return NextResponse.json({ error: "Đường dẫn SEO này thuộc về bài viết khác." }, { status: 409 });
+    }
+
     const titleEn = await resolveTranslation(
       title,
       existingPost.title,
@@ -133,22 +151,38 @@ export async function PUT(
       ? String(body.contentEn ?? "").trim()
       : existingPost.contentEn || "") || null;
 
-    const updatedPost = await db.blogPost.update({
-      where: { id },
-      data: {
-        title,
-        titleEn: String(body.titleEn ?? "").trim() || titleEn,
-        excerpt,
-        excerptEn: String(body.excerptEn ?? "").trim() || excerptEn,
-        image,
-        content,
-        contentEn,
-        published,
-      },
+    const updatedPost = await db.$transaction(async (tx) => {
+      const updatedPost = await tx.blogPost.update({
+        where: { id },
+        data: {
+          title,
+          titleEn: String(body.titleEn ?? "").trim() || titleEn,
+          excerpt,
+          excerptEn: String(body.excerptEn ?? "").trim() || excerptEn,
+          image,
+          content,
+          contentEn,
+          published,
+        },
+      });
+      await tx.setting.upsert({
+        where: { key: blogSlugKey(id) },
+        update: { value: slug },
+        create: { key: blogSlugKey(id), value: slug },
+      });
+      if (slug !== previousSlug) {
+        await tx.setting.upsert({
+          where: { key: blogSlugHistoryKey(previousSlug) },
+          update: { value: String(id) },
+          create: { key: blogSlugHistoryKey(previousSlug), value: String(id) },
+        });
+      }
+      return updatedPost;
     });
 
     return NextResponse.json({
       id: updatedPost.id,
+      slug,
       titleEn: updatedPost.titleEn,
       excerptEn: updatedPost.excerptEn,
       published: updatedPost.published,

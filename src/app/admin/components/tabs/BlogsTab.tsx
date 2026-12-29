@@ -7,10 +7,12 @@ import BlogContent from "@/components/blog/BlogContent";
 import RichBlogEditor from "@/components/blog/RichBlogEditor";
 import { hasBlogContent } from "@/lib/blog-html";
 import PinnedBlogsPanel from "./PinnedBlogsPanel";
+import { slugifyBlogTitle } from "@/lib/blog-slugs";
 
 interface BlogPostItem {
   id: number;
   title: string;
+  slug: string;
   titleEn: string | null;
   excerpt: string;
   excerptEn: string | null;
@@ -26,6 +28,7 @@ interface BlogPostDetail extends BlogPostItem {
 
 interface BlogForm {
   title: string;
+  slug: string;
   titleEn: string;
   excerpt: string;
   excerptEn: string;
@@ -37,6 +40,7 @@ interface BlogForm {
 
 const emptyForm: BlogForm = {
   title: "",
+  slug: "",
   titleEn: "",
   excerpt: "",
   excerptEn: "",
@@ -146,6 +150,17 @@ export default function BlogsTab() {
     setNotice("");
   }
 
+  function updateTitle(title: string) {
+    setForm((previous) => ({
+      ...previous,
+      title,
+      slug: !editingId && (!previous.slug || previous.slug === slugifyBlogTitle(previous.title))
+        ? (title.trim() ? slugifyBlogTitle(title) : "")
+        : previous.slug,
+    }));
+    setNotice("");
+  }
+
   function startNew() {
     editRequestRef.current++;
     setOpeningPost(false);
@@ -167,6 +182,7 @@ export default function BlogsTab() {
       setEditingId(detail.id);
       setForm({
         title: detail.title,
+        slug: detail.slug,
         titleEn: detail.titleEn || "",
         excerpt: detail.excerpt,
         excerptEn: detail.excerptEn || "",
@@ -241,6 +257,7 @@ export default function BlogsTab() {
       setForm((previous) => ({
         ...previous,
         titleEn: result.titleEn || previous.titleEn,
+        slug: result.slug || previous.slug,
         excerptEn: result.excerptEn || previous.excerptEn,
         published: result.published,
       }));
@@ -321,16 +338,24 @@ export default function BlogsTab() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <label className="space-y-1.5 text-xs font-medium text-neutral-300">Tiêu đề tiếng Việt
-              <input value={form.title} onChange={(event) => update("title", event.target.value)} className={inputClass} placeholder="Nhập tiêu đề bài viết" />
+              <input value={form.title} onChange={(event) => updateTitle(event.target.value)} className={inputClass} placeholder="Nhập tiêu đề bài viết" />
             </label>
             <label className="space-y-1.5 text-xs font-medium text-neutral-300">Mô tả ngắn
               <textarea value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} rows={2} className={inputClass} placeholder="Tóm tắt nội dung hiển thị trong danh sách" />
             </label>
           </div>
 
+          <label className="block space-y-1.5 text-xs font-medium text-neutral-300">Đường dẫn SEO
+            <div className="flex items-center rounded-lg border border-neutral-700 bg-neutral-900 focus-within:border-neutral-400">
+              <span className="shrink-0 pl-3 text-xs text-neutral-500">/blog/</span>
+              <input value={form.slug} onChange={(event) => update("slug", event.target.value)} onBlur={() => { if (form.slug.trim()) update("slug", slugifyBlogTitle(form.slug)); }} className="min-w-0 flex-1 bg-transparent px-2 py-2.5 text-sm text-white outline-none" placeholder="ten-bai-viet" />
+            </div>
+            <span className="block text-xs font-normal text-neutral-500">Tự tạo từ tiêu đề; bạn có thể sửa. Khi đổi đường dẫn, link cũ sẽ chuyển sang link mới.</span>
+          </label>
+
           <div className="rounded-xl border border-neutral-700 bg-neutral-900 p-4">
             <p className="text-xs font-semibold text-neutral-400">Xem trước kết quả tìm kiếm</p>
-            <p className="mt-3 truncate text-xs text-emerald-400">www.ducngx.online/blog/{editingId || "bai-viet-moi"}</p>
+            <p className="mt-3 truncate text-xs text-emerald-400">www.ducngx.online/blog/{form.slug.trim() || (form.title.trim() ? slugifyBlogTitle(form.title) : "ten-bai-viet")}</p>
             <p className="mt-1 line-clamp-2 text-base font-medium text-blue-400">{form.title.trim() || "Tiêu đề bài viết"}</p>
             <p className="mt-1 line-clamp-2 text-xs leading-5 text-neutral-400">{form.excerpt.trim() || "Mô tả ngắn của bài viết sẽ xuất hiện ở đây."}</p>
             <p className="mt-3 text-xs text-neutral-500">Tiêu đề và mô tả này được dùng trong thẻ SEO và khi chia sẻ bài viết. Hãy viết rõ chủ đề chính của bài.</p>
@@ -401,7 +426,7 @@ export default function BlogsTab() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {post.published && <Link href={`/blog/${post.id}`} target="_blank" title="Xem bài viết" className="rounded-lg p-2 text-neutral-300 hover:bg-neutral-800"><ExternalLink size={16} /></Link>}
+                  {post.published && <Link href={`/blog/${post.slug}`} target="_blank" title="Xem bài viết" className="rounded-lg p-2 text-neutral-300 hover:bg-neutral-800"><ExternalLink size={16} /></Link>}
                   {!post.published && <button type="button" onClick={() => void publishDraft(post)} disabled={saving} className="rounded-lg border border-emerald-800 px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-950/40 disabled:opacity-50">Xuất bản</button>}
                   <button type="button" onClick={() => void startEdit(post)} disabled={openingPost} title="Chỉnh sửa" className="rounded-lg p-2 text-sky-400 hover:bg-neutral-800 disabled:opacity-50"><Edit3 size={16} /></button>
                   <button type="button" onClick={() => void deletePost(post.id)} title="Xóa" className="rounded-lg p-2 text-rose-400 hover:bg-neutral-800"><Trash2 size={16} /></button>

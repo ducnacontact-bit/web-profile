@@ -6,6 +6,7 @@ import { useLanguage, type Lang } from "@/components/LanguageProvider";
 
 interface BlogPostItem {
   id: number;
+  slug: string;
   title: string;
   titleEn?: string | null;
   excerpt: string;
@@ -113,7 +114,7 @@ export default function Blog({ posts }: { posts: BlogPostItem[] }) {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
-          <Link href={`/blog/${mainPost.id}`} className="lg:col-span-5 bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col justify-between group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 cursor-pointer shadow-sm rounded-xl overflow-hidden">
+          <Link href={`/blog/${mainPost.slug}`} className="lg:col-span-5 bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col justify-between group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 cursor-pointer shadow-sm rounded-xl overflow-hidden">
             <div>
               <div className="w-full h-48 sm:h-64 overflow-hidden relative">
                 <img
@@ -182,7 +183,7 @@ export default function Blog({ posts }: { posts: BlogPostItem[] }) {
                 return (
                   <Link
                     key={post.id}
-                    href={`/blog/${post.id}`}
+                    href={`/blog/${post.slug}`}
                     className="bg-neutral-200/60 dark:bg-[#161616] border border-neutral-300 dark:border-white/5 flex flex-col sm:flex-row group hover:border-neutral-400 dark:hover:border-white/20 transition-colors duration-300 overflow-hidden cursor-pointer flex-1 shadow-sm rounded-xl"
                   >
                     <div className="sm:w-2/5 h-44 sm:h-auto overflow-hidden relative flex-shrink-0">
