@@ -72,7 +72,7 @@ export default function Resume() {
   return (
     <section
       id="resume"
-      className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-neutral-100 text-neutral-900 dark:bg-[#1116] dark:text-white px-4 sm:px-6 py-16 sm:py-24 lg:px-24 transition-colors duration-300"
+      className="relative overflow-hidden bg-neutral-100 text-neutral-900 dark:bg-[#1116] dark:text-white px-4 sm:px-6 py-12 sm:py-16 lg:py-20 lg:px-24 transition-colors duration-300"
     >
       <div className="mx-auto w-full max-w-7xl">
         <div className="flex justify-center mb-10 sm:mb-16">
