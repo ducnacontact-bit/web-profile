@@ -25,6 +25,7 @@ function editorHtml(value: string): string {
 const buttonClass = "rounded border border-neutral-700 px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-neutral-700";
 const IMAGE_WIDTH_MIN = 120;
 const IMAGE_WIDTH_MAX = 1200;
+type ImageAlign = "left" | "center" | "right";
 
 function validImageWidth(value: string): boolean {
   if (!value) return true;
@@ -78,7 +79,9 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
   const [pendingImage, setPendingImage] = useState<{ src: string; fileName: string } | null>(null);
   const [imageName, setImageName] = useState("");
   const [imageWidth, setImageWidth] = useState("");
+  const [imageAlign, setImageAlign] = useState<ImageAlign>("center");
   const [selectedImageWidth, setSelectedImageWidth] = useState<string | null>(null);
+  const [selectedImageAlign, setSelectedImageAlign] = useState<ImageAlign>("center");
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState("");
 
@@ -168,6 +171,7 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
       setPendingImage({ src: await compressInlineImage(file), fileName: file.name });
       setImageName("");
       setImageWidth("");
+      setImageAlign("center");
     } catch (error) {
       setImageError(error instanceof Error ? error.message : "Không thể xử lý ảnh.");
     } finally {
@@ -188,10 +192,12 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
     }
     const safeName = escapeAttribute(name);
     const widthAttribute = imageWidth ? ` width="${imageWidth}"` : "";
-    insert(`<p><img src="${pendingImage.src}" alt="${safeName}" title="${safeName}" data-image-name="${safeName}"${widthAttribute}></p><p><br></p>`);
+    const alignAttribute = imageAlign === "center" ? "" : ` data-image-align="${imageAlign}"`;
+    insert(`<p><img src="${pendingImage.src}" alt="${safeName}" title="${safeName}" data-image-name="${safeName}"${widthAttribute}${alignAttribute}></p><p><br></p>`);
     setPendingImage(null);
     setImageName("");
     setImageWidth("");
+    setImageAlign("center");
     setImageError("");
   }
 
@@ -199,10 +205,11 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
     const image = event.target instanceof HTMLImageElement ? event.target : null;
     selectedImageRef.current = image;
     setSelectedImageWidth(image ? image.getAttribute("width") || "" : null);
+    setSelectedImageAlign(image?.getAttribute("data-image-align") === "left" ? "left" : image?.getAttribute("data-image-align") === "right" ? "right" : "center");
     setImageError("");
   }
 
-  function resizeSelectedImage() {
+  function applySelectedImageSettings() {
     const image = selectedImageRef.current;
     if (!image || selectedImageWidth === null) return;
     if (!validImageWidth(selectedImageWidth)) {
@@ -211,6 +218,8 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
     }
     if (selectedImageWidth) image.setAttribute("width", selectedImageWidth);
     else image.removeAttribute("width");
+    if (selectedImageAlign === "center") image.removeAttribute("data-image-align");
+    else image.setAttribute("data-image-align", selectedImageAlign);
     image.style.removeProperty("width");
     emit();
     setImageError("");
@@ -280,6 +289,10 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
           <label htmlFor="inline-blog-image-width" className="block pt-2 text-xs font-semibold text-neutral-200">Chiều rộng ảnh (px, tùy chọn)</label>
           <input id="inline-blog-image-width" type="number" min={IMAGE_WIDTH_MIN} max={IMAGE_WIDTH_MAX} step="1" value={imageWidth} onChange={(event) => { setImageWidth(event.target.value); setImageError(""); }} className="w-40 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500" placeholder="Mặc định" />
           <p className="text-xs text-neutral-500">Để trống để ảnh giữ kích thước mặc định. Ảnh vẫn tự co trên màn hình nhỏ.</p>
+          <label htmlFor="inline-blog-image-align" className="block pt-2 text-xs font-semibold text-neutral-200">Căn ảnh</label>
+          <select id="inline-blog-image-align" value={imageAlign} onChange={(event) => setImageAlign(event.target.value as ImageAlign)} className="w-40 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
+            <option value="left">Căn trái</option><option value="center">Căn giữa</option><option value="right">Căn phải</option>
+          </select>
         </div>
         <button type="button" className={buttonClass} onClick={() => { setPendingImage(null); setImageError(""); }}>Hủy</button>
         <button type="button" className="rounded bg-amber-500 px-3 py-2 text-xs font-bold text-black hover:bg-amber-400" onClick={insertUploadedImage}>Chèn ảnh</button>
@@ -288,8 +301,13 @@ export default function RichBlogEditor({ value, onChange, onImagePendingChange, 
         <label htmlFor="selected-blog-image-width" className="space-y-1 text-xs font-semibold">Cỡ ảnh đang chọn (px)
           <input id="selected-blog-image-width" type="number" min={IMAGE_WIDTH_MIN} max={IMAGE_WIDTH_MAX} step="1" value={selectedImageWidth} onChange={(event) => { setSelectedImageWidth(event.target.value); setImageError(""); }} className="block w-40 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500" placeholder="Mặc định" />
         </label>
-        <button type="button" className={buttonClass} onClick={resizeSelectedImage}>Áp dụng cỡ ảnh</button>
-        <button type="button" className={buttonClass} onClick={() => { selectedImageRef.current?.removeAttribute("width"); selectedImageRef.current?.style.removeProperty("width"); setSelectedImageWidth(""); emit(); setImageError(""); }}>Mặc định</button>
+        <label htmlFor="selected-blog-image-align" className="space-y-1 text-xs font-semibold">Căn ảnh
+          <select id="selected-blog-image-align" value={selectedImageAlign} onChange={(event) => setSelectedImageAlign(event.target.value as ImageAlign)} className="block w-36 rounded border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500">
+            <option value="left">Trái</option><option value="center">Giữa</option><option value="right">Phải</option>
+          </select>
+        </label>
+        <button type="button" className={buttonClass} onClick={applySelectedImageSettings}>Áp dụng</button>
+        <button type="button" className={buttonClass} onClick={() => { selectedImageRef.current?.removeAttribute("width"); selectedImageRef.current?.removeAttribute("data-image-align"); selectedImageRef.current?.style.removeProperty("width"); setSelectedImageWidth(""); setSelectedImageAlign("center"); emit(); setImageError(""); }}>Mặc định</button>
       </div>}
       {imageError && <p role="alert" className="border-b border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-300">{imageError}</p>}
       <div className="grid lg:grid-cols-2">

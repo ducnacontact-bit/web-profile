@@ -22,7 +22,7 @@ export function sanitizeBlogHtml(html: string): string {
       ...sanitizeHtml.defaults.allowedAttributes,
       "*": ["style", "align", "title"],
       a: ["href", "name", "target", "rel", "title", "style"],
-      img: ["src", "alt", "title", "width", "height", "loading", "style", "data-image-name"],
+      img: ["src", "alt", "title", "width", "height", "loading", "style", "data-image-name", "data-image-align"],
       th: ["colspan", "rowspan", "scope", "style"],
       td: ["colspan", "rowspan", "style"],
       font: ["color", "face", "size", "style"],
