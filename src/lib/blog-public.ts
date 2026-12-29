@@ -29,7 +29,7 @@ export const getPublishedPosts = cache(async () => {
 });
 
 export const getPublishedPostsPage = cache(async (requestedPage: number) => {
-  const pageSize = 3;
+  const pageSize = 6;
   const total = await db.blogPost.count({ where: { published: true } });
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(Math.max(1, requestedPage), totalPages);
