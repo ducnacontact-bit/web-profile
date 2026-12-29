@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 
 interface BlogSummary {
@@ -15,8 +15,12 @@ interface BlogSummary {
   createdAt: string;
 }
 
-export default function BlogIndex({ posts }: { posts: BlogSummary[] }) {
+export default function BlogIndex({ posts, page, totalPages }: { posts: BlogSummary[]; page: number; totalPages: number }) {
   const { lang } = useLanguage();
+  const pageHref = (number: number) => number === 1 ? "/blog" : `/blog?page=${number}`;
+  const pageNumbers = [...new Set([1, page - 1, page, page + 1, totalPages])]
+    .filter((number) => number >= 1 && number <= totalPages)
+    .sort((a, b) => a - b);
 
   return (
     <main className="min-h-screen bg-neutral-100 px-4 pb-20 pt-28 text-neutral-900 dark:bg-[#111] dark:text-white sm:px-6 sm:pt-32">
@@ -59,6 +63,16 @@ export default function BlogIndex({ posts }: { posts: BlogSummary[] }) {
             })}
           </div>
         )}
+        {totalPages > 1 && <nav aria-label={lang === "VI" ? "Phân trang blog" : "Blog pagination"} className="mt-10 flex flex-wrap items-center justify-center gap-2">
+          {page > 1 && <Link href={pageHref(page - 1)} rel="prev" aria-label={lang === "VI" ? "Trang trước" : "Previous page"} className="flex h-10 items-center gap-1 rounded-lg border border-neutral-300 px-3 text-sm hover:border-amber-500 dark:border-white/20 dark:hover:border-amber-500"><ChevronLeft size={16} /> <span className="hidden sm:inline">{lang === "VI" ? "Trước" : "Previous"}</span></Link>}
+          {pageNumbers.map((number, index) => (
+            <span key={number} className="contents">
+              {index > 0 && number - pageNumbers[index - 1] > 1 && <span aria-hidden="true" className="px-1 text-neutral-500">…</span>}
+              <Link href={pageHref(number)} aria-label={`${lang === "VI" ? "Trang" : "Page"} ${number}`} aria-current={number === page ? "page" : undefined} className={`flex h-10 min-w-10 items-center justify-center rounded-lg border px-3 text-sm font-semibold transition-colors ${number === page ? "border-amber-500 bg-amber-500 text-black" : "border-neutral-300 hover:border-amber-500 dark:border-white/20 dark:hover:border-amber-500"}`}>{number}</Link>
+            </span>
+          ))}
+          {page < totalPages && <Link href={pageHref(page + 1)} rel="next" aria-label={lang === "VI" ? "Trang sau" : "Next page"} className="flex h-10 items-center gap-1 rounded-lg border border-neutral-300 px-3 text-sm hover:border-amber-500 dark:border-white/20 dark:hover:border-amber-500"><span className="hidden sm:inline">{lang === "VI" ? "Sau" : "Next"}</span> <ChevronRight size={16} /></Link>}
+        </nav>}
       </div>
     </main>
   );

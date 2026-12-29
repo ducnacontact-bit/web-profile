@@ -28,6 +28,40 @@ export const getPublishedPosts = cache(async () => {
   }));
 });
 
+export const getPublishedPostsPage = cache(async (requestedPage: number) => {
+  const pageSize = 5;
+  const total = await db.blogPost.count({ where: { published: true } });
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, requestedPage), totalPages);
+  const [posts, slugMap] = await Promise.all([db.blogPost.findMany({
+    where: { published: true },
+    orderBy: { createdAt: "desc" },
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    select: {
+      id: true,
+      title: true,
+      titleEn: true,
+      excerpt: true,
+      excerptEn: true,
+      createdAt: true,
+    },
+  }), getBlogSlugMap()]);
+
+  return {
+    posts: posts.map((post) => ({
+      ...post,
+      slug: slugMap.get(post.id) || "",
+      image: `/api/blog/image/${post.id}`,
+      createdAt: post.createdAt.toISOString(),
+    })),
+    page,
+    pageSize,
+    total,
+    totalPages,
+  };
+});
+
 export const getHomeBlogPosts = cache(async () => {
   const [posts, setting] = await Promise.all([
     getPublishedPosts(),
