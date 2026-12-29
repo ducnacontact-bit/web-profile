@@ -35,7 +35,7 @@ function inline(text: string): ReactNode[] {
     } else if (token.startsWith("[")) {
       const parts = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
       const href = parts && safeUrl(parts[2]);
-      result.push(href ? <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="text-amber-700 underline underline-offset-2 dark:text-[#ffb400]">{parts?.[1]}</a> : token);
+      result.push(href ? <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="text-amber-700 hover:text-amber-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500 dark:text-[#ffb400]">{parts?.[1]}</a> : token);
     } else if (token.startsWith("**")) {
       result.push(<strong key={key} className="font-semibold">{token.slice(2, -2)}</strong>);
     } else if (token.startsWith("~~")) {

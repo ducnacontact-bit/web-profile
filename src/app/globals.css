@@ -54,7 +54,9 @@ html.dark body {
 .blog-rich-content h5 { font-size: 1.1em; }
 .blog-rich-content ul { list-style: disc; padding-left: 1.5em; }
 .blog-rich-content ol { list-style: decimal; padding-left: 1.5em; }
-.blog-rich-content a { color: #d97706; text-decoration: underline; }
+.blog-rich-content a { color: #d97706; text-decoration: none; }
+.blog-rich-content a:hover { color: #b45309; }
+.blog-rich-content a:focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
 .blog-rich-content img { display: block; max-width: 100%; height: auto; margin: 1.25em auto; border-radius: 0.75rem; }
 .blog-rich-content img[data-image-align="left"] { margin-left: 0; margin-right: auto; }
 .blog-rich-content img[data-image-align="right"] { margin-left: auto; margin-right: 0; }
