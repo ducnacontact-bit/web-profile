@@ -273,7 +273,7 @@ export default function Hero() {
     >
       <div
         aria-hidden="true"
-        className="absolute inset-0 z-0 bg-cover bg-[62%_center] bg-no-repeat opacity-75 sm:bg-center dark:hidden"
+        className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-75 dark:hidden"
         style={{ backgroundImage: 'url("/api/hero/background?theme=light")' }}
       />
       <div
