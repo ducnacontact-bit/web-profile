@@ -27,8 +27,8 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary" },
   icons: {
-    icon: { url: "/favicon1-192.png", sizes: "192x192", type: "image/png" },
-    apple: { url: "/favicon1-180.png", sizes: "180x180", type: "image/png" },
+    icon: { url: "/favicon1-192.png?v=2", sizes: "192x192", type: "image/png" },
+    apple: { url: "/favicon1-180.png?v=2", sizes: "180x180", type: "image/png" },
   },
 };
 export default async function RootLayout({
