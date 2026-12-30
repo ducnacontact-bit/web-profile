@@ -197,7 +197,7 @@ export default function Services() {
             onMouseUp={handleMouseUpOrLeave}
             onMouseLeave={handleMouseUpOrLeave}
             onScroll={handleScroll}
-            className="flex overflow-x-auto snap-x snap-mandatory scrollbar-none cursor-grab active:cursor-grabbing select-none"
+            className="flex overflow-hidden touch-pan-y touch-pinch-zoom sm:touch-auto sm:overflow-x-auto sm:snap-x sm:snap-mandatory scrollbar-none cursor-grab active:cursor-grabbing select-none"
             style={{
               scrollbarWidth: "none",
               msOverflowStyle: "none",
@@ -233,21 +233,7 @@ export default function Services() {
                         whileInView={{ opacity: 1, y: 0 }}
                         viewport={{ once: true }}
                         transition={{ duration: 0.6, delay: index * 0.1 }}
-                        onClick={() => {
-                          if (!isDragging) {
-                            setSelectedServiceId(service.id);
-                          }
-                        }}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={serviceTitle}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            setSelectedServiceId(service.id);
-                          }
-                        }}
-                        className="flex flex-col items-center text-center p-5 sm:p-8 lg:p-10 cursor-pointer transition-colors duration-300 hover:bg-neutral-300/50 dark:hover:bg-[#1e1e1e] group"
+                        className="relative flex flex-col items-center text-center p-5 sm:p-8 lg:p-10 cursor-pointer transition-colors duration-300 hover:bg-neutral-300/50 dark:hover:bg-[#1e1e1e] group"
                       >
                         <div className="mb-4 sm:mb-6 flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center transition-transform duration-300 group-hover:scale-110 pointer-events-none">
                           {getServiceIcon(service.iconName)}
@@ -261,9 +247,14 @@ export default function Services() {
                           {serviceShortDesc}
                         </p>
 
-                        <span className="mt-auto text-[10px] font-bold uppercase tracking-widest text-neutral-900 dark:text-white underline underline-offset-4 opacity-60 group-hover:opacity-100 transition-opacity pointer-events-none">
+                        <button
+                          type="button"
+                          aria-label={serviceTitle}
+                          onClick={() => setSelectedServiceId(service.id)}
+                          className="mt-auto text-[10px] font-bold uppercase tracking-widest underline underline-offset-4 opacity-60 group-hover:opacity-100 transition-opacity sm:after:absolute sm:after:inset-0"
+                        >
                           {t.viewDetail}
-                        </span>
+                        </button>
                       </motion.div>
                     );
                   })}
