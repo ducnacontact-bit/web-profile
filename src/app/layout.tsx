@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary" },
   icons: {
-    icon: "/icon.png",
+    icon: "/favicon.png",
     apple: "/apple-icon.png",
   },
 };
