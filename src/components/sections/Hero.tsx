@@ -25,7 +25,6 @@ const uiText = {
     defaultGreeting: "Xin chào,",
     defaultDescription:
       "Tôi xây dựng những sản phẩm đơn giản, hữu ích\nvà luôn thích khám phá những công nghệ mới.",
-    defaultRoles: ["Kỹ sư Điện", "Lập trình viên", "Người sáng tạo"],
     scroll: "Cuộn xuống",
     fetchError: "Không thể tải dữ liệu Hero từ BE:",
   },
@@ -33,7 +32,6 @@ const uiText = {
     defaultGreeting: "Hello,",
     defaultDescription:
       "I build simple, useful products\nand always enjoy exploring new technologies.",
-    defaultRoles: ["Electrical Engineer", "Developer", "Creator"],
     scroll: "Scroll",
     fetchError: "Failed to load Hero data from BE:",
   },
@@ -86,7 +84,6 @@ function getLocalizedRoles(
   viRoles: string[] | string | null | undefined,
   enRoles: string[] | string | null | undefined,
   lang: Lang,
-  fallback: string[],
 ): string[] {
   const parsedEn = parseRolesInput(enRoles);
   const parsedVi = parseRolesInput(viRoles);
@@ -97,7 +94,7 @@ function getLocalizedRoles(
   if (parsedVi.length > 0) {
     return parsedVi;
   }
-  return fallback;
+  return [];
 }
 
 export default function Hero() {
@@ -105,8 +102,6 @@ export default function Hero() {
   const t = uiText[lang];
 
   const [heroData, setHeroData] = useState<HeroData>({
-    roles: uiText.VI.defaultRoles,
-    rolesEn: uiText.EN.defaultRoles,
     greeting: uiText.VI.defaultGreeting,
     greetingEn: uiText.EN.defaultGreeting,
     description: uiText.VI.defaultDescription,
@@ -136,7 +131,7 @@ export default function Hero() {
           }
 
           setHeroData({
-            roles: data.roles ?? uiText.VI.defaultRoles,
+            roles: data.roles ?? null,
             rolesEn: data.rolesEn ?? null,
             greeting: data.greeting ?? uiText.VI.defaultGreeting,
             greetingEn: data.greetingEn ?? null,
@@ -167,7 +162,6 @@ export default function Hero() {
     heroData.roles,
     heroData.rolesEn,
     lang,
-    t.defaultRoles,
   );
 
   useEffect(() => {
@@ -180,7 +174,8 @@ export default function Hero() {
   }, [lang, heroData.roles, heroData.rolesEn]);
 
   useEffect(() => {
-    const fullText = displayRoles[currentRoleIndex] || "";
+    const fullText = displayRoles[currentRoleIndex];
+    if (!fullText) return;
 
     const handleTyping = () => {
       if (!isDeleting) {
@@ -293,7 +288,7 @@ export default function Hero() {
         </motion.p>
 
         <div className="my-2 sm:my-3 flex flex-wrap items-center justify-center">
-          <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight text-neutral-900 dark:text-white leading-tight">
+          <h1 className={`${displayRoles.length ? "" : "invisible"} text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight text-neutral-900 dark:text-white leading-tight`}>
             I&apos;m{" "}
             <span className="text-neutral-900 dark:text-white">
               {currentText}
