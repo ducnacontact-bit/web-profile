@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-const cacheControl = "public, max-age=60, must-revalidate";
+const cacheControl = "public, max-age=60, s-maxage=60, must-revalidate";
 
 export async function GET(request: Request) {
   const theme = new URL(request.url).searchParams.get("theme");

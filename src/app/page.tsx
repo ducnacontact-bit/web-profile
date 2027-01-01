@@ -15,15 +15,22 @@ import { TESTIMONIALS_ENABLED_KEY, testimonialsEnabled } from "@/lib/site-prefer
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [homeBlogPosts, testimonialsSetting] = await Promise.all([
+  const [homeBlogPosts, testimonialsSetting, hero] = await Promise.all([
     getHomeBlogPosts(),
+
     db.setting.findUnique({ where: { key: TESTIMONIALS_ENABLED_KEY }, select: { value: true } }),
+    db.heroSection.findFirst({
+      select: {
+        greeting: true, greetingEn: true, description: true, descriptionEn: true,
+        roles: true, rolesEn: true, socials: true,
+      },
+    }),
   ]);
   return (
     <>
       <Header />
       <main>
-        <Hero /> {/* Nền đậm: bg-[#111] */}
+        <Hero heroData={hero ?? {}} /> {/* Nền đậm: bg-[#111] */}
         <Aboutme /> {/* Nền nhạt: bg-[#161616] */}
         <Services /> {/* Nền đậm: bg-[#111] */}
         <LatestProjects />

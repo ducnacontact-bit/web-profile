@@ -17,7 +17,7 @@ interface HeroData {
         platform: string;
         url: string;
       }[]
-    | string;
+    | string | null;
 }
 
 const uiText = {
@@ -90,47 +90,16 @@ function getLocalizedRoles(
   return [];
 }
 
-export default function Hero() {
+export default function Hero({ heroData }: { heroData: HeroData }) {
   const { lang } = useLanguage();
   const t = uiText[lang];
 
-  const [heroData, setHeroData] = useState<HeroData>({});
+
 
   const [currentRoleIndex, setCurrentRoleIndex] = useState(0);
   const [currentText, setCurrentText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [typingSpeed, setTypingSpeed] = useState(150);
-  useEffect(() => {
-    fetch("/api/hero?view=public")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data && !data.error) {
-          let parsedSocials = [];
-          try {
-            if (data.socials) {
-              parsedSocials =
-                typeof data.socials === "string"
-                  ? JSON.parse(data.socials)
-                  : data.socials;
-            }
-          } catch {
-            parsedSocials = [];
-          }
-
-          setHeroData({
-            roles: data.roles ?? null,
-            rolesEn: data.rolesEn ?? null,
-            greeting: data.greeting ?? null,
-            greetingEn: data.greetingEn ?? null,
-            description: data.description ?? null,
-            descriptionEn: data.descriptionEn ?? null,
-            socials: parsedSocials,
-          });
-        }
-      })
-      .catch((err) => console.error(t.fetchError, err));
-  }, [t.fetchError]);
-
   const displayGreeting = getLocalizedText(
     heroData.greeting,
     heroData.greetingEn,
@@ -314,8 +283,16 @@ export default function Hero() {
           className="mt-8 sm:mt-12 flex justify-center items-center gap-3 sm:gap-4 flex-wrap"
         >
           {(() => {
-            const socialLinks = Array.isArray(heroData.socials)
-              ? heroData.socials.filter((s) => s.url && s.url.trim() !== "")
+            let links = heroData.socials;
+            if (typeof links === "string") {
+              try {
+                links = JSON.parse(links);
+              } catch {
+                links = [];
+              }
+            }
+            const socialLinks = Array.isArray(links)
+              ? links.filter((s) => typeof s?.url === "string" && s.url.trim())
               : [];
 
             if (socialLinks.length > 0) {
