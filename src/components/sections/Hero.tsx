@@ -22,16 +22,10 @@ interface HeroData {
 
 const uiText = {
   VI: {
-    defaultGreeting: "Xin chào,",
-    defaultDescription:
-      "Tôi xây dựng những sản phẩm đơn giản, hữu ích\nvà luôn thích khám phá những công nghệ mới.",
     scroll: "Cuộn xuống",
     fetchError: "Không thể tải dữ liệu Hero từ BE:",
   },
   EN: {
-    defaultGreeting: "Hello,",
-    defaultDescription:
-      "I build simple, useful products\nand always enjoy exploring new technologies.",
     scroll: "Scroll",
     fetchError: "Failed to load Hero data from BE:",
   },
@@ -69,7 +63,6 @@ function getLocalizedText(
   viText: string | null | undefined,
   enText: string | null | undefined,
   lang: Lang,
-  fallback: string,
 ): string {
   if (lang === "EN" && enText?.trim()) {
     return enText;
@@ -77,7 +70,7 @@ function getLocalizedText(
   if (viText?.trim()) {
     return viText;
   }
-  return fallback;
+  return "";
 }
 
 function getLocalizedRoles(
@@ -101,13 +94,7 @@ export default function Hero() {
   const { lang } = useLanguage();
   const t = uiText[lang];
 
-  const [heroData, setHeroData] = useState<HeroData>({
-    greeting: uiText.VI.defaultGreeting,
-    greetingEn: uiText.EN.defaultGreeting,
-    description: uiText.VI.defaultDescription,
-    descriptionEn: uiText.EN.defaultDescription,
-    socials: [],
-  });
+  const [heroData, setHeroData] = useState<HeroData>({});
 
   const [currentRoleIndex, setCurrentRoleIndex] = useState(0);
   const [currentText, setCurrentText] = useState("");
@@ -133,9 +120,9 @@ export default function Hero() {
           setHeroData({
             roles: data.roles ?? null,
             rolesEn: data.rolesEn ?? null,
-            greeting: data.greeting ?? uiText.VI.defaultGreeting,
+            greeting: data.greeting ?? null,
             greetingEn: data.greetingEn ?? null,
-            description: data.description ?? uiText.VI.defaultDescription,
+            description: data.description ?? null,
             descriptionEn: data.descriptionEn ?? null,
             socials: parsedSocials,
           });
@@ -148,14 +135,12 @@ export default function Hero() {
     heroData.greeting,
     heroData.greetingEn,
     lang,
-    t.defaultGreeting,
   );
 
   const displayDescription = getLocalizedText(
     heroData.description,
     heroData.descriptionEn,
     lang,
-    t.defaultDescription,
   );
 
   const displayRoles = getLocalizedRoles(
@@ -284,7 +269,7 @@ export default function Hero() {
           transition={{ duration: 0.6 }}
           className="text-base sm:text-xl md:text-2xl font-medium text-neutral-700 dark:text-gray-300"
         >
-          {displayGreeting || t.defaultGreeting}
+          {displayGreeting}
         </motion.p>
 
         <div className="my-2 sm:my-3 flex flex-wrap items-center justify-center">

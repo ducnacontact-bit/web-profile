@@ -49,12 +49,12 @@ export async function GET(request: Request) {
     if (!hero) {
       hero = await db.heroSection.create({
         data: {
-          greeting: "Hello,",
-          greetingEn: "Hello,",
-          roles: "Electrical Engineer,Developer,Creator",
-          rolesEn: "Electrical Engineer,Developer,Creator",
-          description: "Tôi xây dựng những sản phẩm đơn giản, hữu ích...",
-          descriptionEn: "I build simple, useful products...",
+          greeting: "",
+          greetingEn: "",
+          roles: "",
+          rolesEn: "",
+          description: "",
+          descriptionEn: "",
           darkBgUrl: "",
           lightBgUrl: "",
           socials: "[]",
